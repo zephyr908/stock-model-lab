@@ -126,6 +126,9 @@ main{min-width:0}
   font-weight:600;text-align:center}
 .jbadge.pos{color:var(--up);background:#fdeeee}
 .jbadge.neg{color:var(--down);background:#eaf6ef}
+.pn-pos{color:var(--up);font-weight:600}
+.pn-neg{color:var(--down);font-weight:600}
+.pn-zero{color:var(--sub)}
 .next-card{border:1.5px solid var(--accent);border-radius:10px;background:#f4f8fc;
   padding:12px 14px;margin-top:13px}
 .next-card .nh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:13px;
@@ -1602,13 +1605,24 @@ function runBacktest(feedback) {
     bh *= 1 + r;
     peak = Math.max(peak, equity); maxdd = Math.max(maxdd, 1 - equity / peak);
     curve.push(equity); bhCurve.push(bh);
+    // 当日收盘总资产 = 现金 + 股票市值：09:25 调仓后现金不动，持仓承受 09:25→收盘 的日内收益
+    var cash = equity * (1 - exposure), stock0925 = equity * exposure;
+    var intraday = (1 + g) > 0 ? (1 + r) / (1 + g) - 1 : 0;
+    var stockClose = stock0925 * (1 + intraday), assetClose = cash + stockClose;
+    var pnl = assetClose - cap;
+    var pnlCell = '<span class="' + (pnl > 0.5 ? 'pn-pos' : pnl < -0.5 ? 'pn-neg' : 'pn-zero') +
+      '" title="当前总资产 ' + assetClose.toFixed(2) + ' 元 − 初始资金 ' + cap.toFixed(0) +
+      ' 元；结果卡收益为 09:25 净值口径，末日两者差当日日内浮动">' +
+      (pnl > 0.5 ? '+' : pnl < -0.5 ? '−' : '') + Math.abs(pnl).toFixed(0) + '</span>';
     if (rows.length < 60) rows.push([D[i], DIRS[d], pct(g), pct(r), '把握 ' + conf + ' 档', act,
       (delta > 1e-9 && p0925 > 0) ? p0925.toFixed(2) + ' 元' : '—',
       (delta < -1e-9 && p0925 > 0) ? p0925.toFixed(2) + ' 元' : '—',
       (delta > 1e-9 ? '+' : delta < -1e-9 ? '−' : '') + String(shares),
       amt.toFixed(0), comm.toFixed(2), stamp.toFixed(2), slipFee.toFixed(2),
       '<span class="jbadge ' + (h ? 'pos' : 'neg') + '">' + (h ? '对' : '错') + '</span>',
-      pct(exposure, 0), equity.toFixed(0)]);
+      pct(exposure, 0),
+      '<span title="现金 ' + cash.toFixed(2) + ' 元 + 股票市值 ' + stockClose.toFixed(2) + ' 元">' +
+        assetClose.toFixed(0) + '</span>', pnlCell]);
   }
   var n = Math.max(1, P.n), total = equity / cap - 1;
   var annual = Math.pow(Math.max(1e-6, equity / cap), 252 / n) - 1;
@@ -1639,7 +1653,7 @@ function runBacktest(feedback) {
     (tax * 1000).toFixed(1) + '‰（减仓）· 滑点 ' + (slip * 10000).toFixed(1) + '‱ ×2';
   spTable('tr-detail', ['基准日', '预测方向', '09:25 竞价', '次日涨跌', '把握度', '动作',
     '买入股价', '卖出股价', '股数(100股/手)', '成交金额(元)', '佣金(元)', '印花税(元)', '滑点(元)', '判断',
-      '当日仓位', '当前总资产(元)'], rows);
+      '当日仓位', '当前总资产(元)', '当前总盈亏(元)'], rows);
   $('tr-detail').setAttribute('data-t1-block', t1Blocked);
   trCurve(curve, bhCurve, P);
   $('tr-period-note').textContent = '生效时段：' + P.start + ' → ' + P.end + ' · 共 ' + P.n +
