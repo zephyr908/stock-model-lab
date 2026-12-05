@@ -413,6 +413,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
           <div class="cutoff-chain" id="exec-window-m5"></div>
           <div class="cutoff-chain" id="user-action-chain"></div>
           <div class="cutoff-chain" id="forward-strategy"></div>
+          <div class="cutoff-chain" id="open-fillability"></div>
           <div class="note" id="cutoff-note" style="margin:8px 0 0"></div>
         </div></div>
       </div>
@@ -1493,7 +1494,8 @@ function renderCutoff() {
       '所以这 5 分钟不是「无法操作」，而是无法成交，操作与成交要分开看。' +
       '策略也不是 09:25 现算：' + esc(M5.engine_slip.strategy_precomputed) + '。<br>' +
       '<b>更好的操作方式：' + esc(BO.name) + '</b> —— ' + esc(BO.chain) + '；' +
-      '把成交钉在 09:30 开盘，成交价不再依赖 09:30 后某个漂移价，收益计算时点与成交价口径才自洽。<br>' +
+      '把成交钉在 09:30 开盘，用开盘价作目标价与收益计算基准，避免拿 09:30 后某个漂移价当成交价；' +
+      '实际成交仍受排队与盘口影响，不保证全额以开盘价成交。<br>' +
       '近 ' + DS.days + ' 个交易日真实 m5 K（' + esc(DS.day_range[0]) + '→' + esc(DS.day_range[1]) +
       '、' + DS.bars_total + ' 根）校准：09:30 首根开盘价 = 日线开盘价，' +
       AC.bar_0935_open.n + '/' + DS.days + ' 天偏差 ' + pct5(AC.bar_0935_open.max_abs_dev) + '；' +
@@ -1554,6 +1556,29 @@ function renderCutoff() {
     }
     $('forward-strategy').setAttribute('data-forward', FS.status);
     $('forward-strategy').setAttribute('data-steps', String((FS.steps || FS.action_chain).length));
+  }
+  var OFB = TRADE.open_fillability;
+  if (OFB && OFB.first_bar) {
+    var pf = function (x) { return (x * 100).toFixed(2) + '%'; };
+    var FB = OFB.first_bar, L = OFB.three_layers, DS5 = OFB.m5_sample;
+    $('open-fillability').innerHTML = '<b>9:30 真能买到 9:25 的开盘价吗 · 不能保证</b>' +
+      '<b>理论锚定</b>：' + esc(L.theory) + '。<br>' +
+      '<b>价格证据</b>：' + esc(L.price_evidence) + '。' +
+      '<b>成交不确定性</b>：' + esc(L.fill_uncertainty) + '。<br>' +
+      '近 ' + DS5.days + ' 天真实 m5：首根 5 分钟 low 相对开盘平均 ' + pf(FB.dev_low.mean) +
+      '、最坏 ' + pf(FB.dev_low.min) + '（卖出最不利下界）；high 平均 +' + pf(FB.dev_high.mean) +
+      '、最大 ' + pf(FB.dev_high.max) + '（买入最不利上界）；' +
+      'VWAP 相对开盘平均绝对 ' + pf(FB.dev_vwap.mean_abs) + '、最大 ' + pf(FB.dev_vwap.max_abs) + '。<br>' +
+      '首根成交量占全天平均 ' + pf(FB.volume_share.mean) + '、最小 ' + pf(FB.volume_share.min) +
+      '；开盘价恰是首根最低 ' + FB.open_is_low_days + ' 天、恰是首根最高 ' + FB.open_is_high_days +
+      ' 天。' + esc(OFB.minute_sample.note) + '<br>' +
+      '<b>结论</b>：' + esc(OFB.verdict) + '；<b>不保证全额以开盘价成交</b>。<br>' +
+      '<b>引擎口径</b>：' + esc(OFB.engine_treatment.proxy) + '；' + esc(OFB.engine_treatment.slip) +
+      '；' + esc(OFB.engine_treatment.guard) + '。<br>' +
+      '<b>要确证需</b>：' + esc(OFB.what_would_prove_it) + '。';
+    $('open-fillability').setAttribute('data-fill', '1');
+    $('open-fillability').setAttribute('data-anchor-dev', pf(FB.dev_open.max_abs));
+    $('open-fillability').setAttribute('data-buy-upper', pf(FB.dev_high.max));
   }
   $('cutoff-note').textContent ='09:00 信息集大波动 ' + (B.big.rate * 100).toFixed(2) +
     '% vs 常数跌基线 ' + (B.big.const_down_baseline * 100).toFixed(2) + '%（置换对照 ' +
