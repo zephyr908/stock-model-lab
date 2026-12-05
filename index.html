@@ -412,6 +412,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
           <div class="cutoff-chain" id="premarket-attrib"></div>
           <div class="cutoff-chain" id="exec-window-m5"></div>
           <div class="cutoff-chain" id="user-action-chain"></div>
+          <div class="cutoff-chain" id="forward-strategy"></div>
           <div class="note" id="cutoff-note" style="margin:8px 0 0"></div>
         </div></div>
       </div>
@@ -1525,6 +1526,34 @@ function renderCutoff() {
       $('user-action-chain').setAttribute('data-actions', String(UA.replay_steps.length));
       $('user-action-chain').setAttribute('data-chain', '1');
     }
+  }
+  var FS = TRADE.forward_strategy;
+  if (FS) {
+    var fhead = '<b>当日 09:25 前向策略 · 12-07 怎么拿到买卖指令</b>';
+    if (FS.status === 'ready') {
+      var SX = FS.strategy;
+      $('forward-strategy').innerHTML = fhead + '<b>已生成 ' + esc(FS.target_date) + ' 策略</b>：' +
+        '冻结方向 ' + esc(SX.direction) + '、把握度 ' + SX.level + ' 档、' +
+        '当前仓位 ' + (SX.cur_exposure * 100).toFixed(0) + '% → 目标 ' +
+        (SX.target_exposure * 100).toFixed(0) + '%、<b>' + esc(SX.action) + ' ' +
+        Math.abs(SX.shares) + ' 股</b>、09:25 成交价 ' + SX.price_0925.toFixed(2) +
+        ' 元、成交金额 ' + SX.amount_yuan.toFixed(0) + ' 元、预估费用 ' + SX.cost_yuan.toFixed(2) + ' 元。<br>' +
+        esc(FS.operation) + '；' + esc(FS.result_shield) + '。';
+    } else {
+      $('forward-strategy').innerHTML = fhead +
+        '当前状态 <b>awaiting_premarket</b>：' + esc(FS.reason) +
+        '（目标日 ' + esc(FS.target_date) + '，T = ' + esc(FS.T || '—') + '）。' +
+        '<b>是的，数据补齐就是为了生成当天策略</b>：历史日已有 09:25 信息所以能直接回放；' +
+        '未来交易日要先补当天盘前信息，模型才算得出来。<br>' +
+        '<b>12-07 的动作链</b>：' + FS.steps.map(function (x) { return esc(x); }).join('；') + '。<br>' +
+        '<b>要补的真实数据</b>：' + FS.data_needed.map(function (x) { return esc(x); }).join('、') +
+        '；全部来自 westock 真实返回，不推算、不编造。<br>' +
+        esc(FS.information_set) + '；' + esc(FS.result_shield || '') +
+        '方向用已冻结定稿 ' + esc(FS.model_final) + '，把握度用训练池静态边界 ' + esc(FS.model_defn) +
+        '；' + esc(FS.limit_guard) + '。';
+    }
+    $('forward-strategy').setAttribute('data-forward', FS.status);
+    $('forward-strategy').setAttribute('data-steps', String((FS.steps || FS.action_chain).length));
   }
   $('cutoff-note').textContent ='09:00 信息集大波动 ' + (B.big.rate * 100).toFixed(2) +
     '% vs 常数跌基线 ' + (B.big.const_down_baseline * 100).toFixed(2) + '%（置换对照 ' +
