@@ -169,6 +169,10 @@ main{min-width:0}
 .vault-sets .vs b{color:var(--sub);font-weight:600;white-space:nowrap}
 #vault-update{width:100%;padding:7px 10px;font-size:12.5px}
 .trade-foot{text-align:center;font-size:11px;color:var(--sub);padding:0 24px 26px}
+.detail-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;
+  font-weight:600;font-size:12.5px;margin:14px 0 7px}
+.detail-head #tr-detail-scope{font-weight:400;font-size:11.5px;color:var(--sub);margin-left:6px}
+.detail-head select{border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:11.5px}
 #tr-chart{border:1px solid var(--line);border-radius:10px;padding:10px 8px 6px;background:#fff}
 @media(max-width:1250px){.trade-layout{grid-template-columns:1fr}}
 .quick button{font-size:11px;padding:5px 9px;white-space:nowrap}
@@ -394,7 +398,8 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
         <div class="next-card" id="tr-next"></div>
         <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">资金曲线（策略 vs 买入持有）</div>
         <div id="tr-chart"></div>
-        <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">逐日成交明细（前 60 行 · 左右滑动看全部列）</div>
+        <div class="detail-head"><span>逐日成交明细 <span id="tr-detail-scope">前 60 行</span></span>
+          <select id="tr-detail-view"><option value="head">前 60 行</option><option value="tail">末尾 60 行</option></select></div>
         <div class="scroll trade-detail-scroll"><table id="tr-detail"></table></div>
       </div>
      </div>
@@ -1334,6 +1339,21 @@ function initTradeTab() {
   /* 数据可能晚于 boot 注入，注入后若交易台已显示且结果为空则补跑一次 */
   if (TRADE_READY && !$('tab-trade').hidden && !$('tr-stats').children.length) runBacktest(false);
 }
+/* 逐日成交明细：前 60 / 末尾 60 行切换，标题写清当前显示范围与日期，避免把样例行当期末 */
+var LAST_DETAIL = null, LAST_T1_BLOCK = 0;
+var DETAIL_HEAD = ['基准日', '预测方向', '09:25 竞价', '次日涨跌', '把握度', '动作',
+  '买入股价', '卖出股价', '股数(100股/手)', '成交金额(元)', '佣金(元)', '印花税(元)', '滑点(元)', '判断',
+  '当日仓位', '当前总资产(元)', '当前总盈亏(元)'];
+function renderTradeDetail(rows, t1Blocked) {
+  LAST_DETAIL = rows; LAST_T1_BLOCK = t1Blocked || 0;
+  var mode = $('tr-detail-view').value || 'head';
+  var v = mode === 'tail' ? rows.slice(-60) : rows.slice(0, 60);
+  spTable('tr-detail', DETAIL_HEAD, v);
+  $('tr-detail').setAttribute('data-t1-block', LAST_T1_BLOCK);
+  $('tr-detail-scope').textContent = (mode === 'tail' ? '末尾 ' : '前 ') + v.length + ' 行 · ' +
+    (v.length ? v[0][0] + ' → ' + v[v.length - 1][0] : '—') +
+    ' · 全时段共 ' + rows.length + ' 个交易日';
+}
 function trCurve(curve, bhCurve, P) {
   var W = 680, H = 244, padL = 44, padR = 14, padT = 16, padB = 36;
   var all = curve.concat(bhCurve), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
@@ -1548,6 +1568,7 @@ function runBacktest(feedback) {
   }
   var equity = cap, peak = cap, maxdd = 0, exposure = 0, turns = 0, flat = 0, bh = cap;
   var curve = [cap], bhCurve = [cap], rows = [], exSum = 0;
+  var lastAssetClose = cap;
   var exBefore = [], eqBefore = [];
   // A股 T+1：当日买入份额当日锁定，下一交易日才解锁可卖
   var freeEx = 0, t1Blocked = 0;
@@ -1614,7 +1635,8 @@ function runBacktest(feedback) {
       '" title="当前总资产 ' + assetClose.toFixed(2) + ' 元 − 初始资金 ' + cap.toFixed(0) +
       ' 元；结果卡收益为 09:25 净值口径，末日两者差当日日内浮动">' +
       (pnl > 0.5 ? '+' : pnl < -0.5 ? '−' : '') + Math.abs(pnl).toFixed(0) + '</span>';
-    if (rows.length < 60) rows.push([D[i], DIRS[d], pct(g), pct(r), '把握 ' + conf + ' 档', act,
+    lastAssetClose = assetClose;
+    rows.push([D[i], DIRS[d], pct(g), pct(r), '把握 ' + conf + ' 档', act,
       (delta > 1e-9 && p0925 > 0) ? p0925.toFixed(2) + ' 元' : '—',
       (delta < -1e-9 && p0925 > 0) ? p0925.toFixed(2) + ' 元' : '—',
       (delta > 1e-9 ? '+' : delta < -1e-9 ? '−' : '') + String(shares),
@@ -1628,8 +1650,10 @@ function runBacktest(feedback) {
   var annual = Math.pow(Math.max(1e-6, equity / cap), 252 / n) - 1;
   var bhTotal = bh / cap - 1, avgEx = exSum / Math.max(1, curve.length - 1);
   var stats = [
-    ['期末资金', (equity / 10000).toFixed(2) + '万', '初始 ' + (cap / 10000).toFixed(1) + '万', 'hi'],
-    ['策略总收益', pct(total), '买入持有 ' + pct(bhTotal), 'hi'],
+    ['期末资金', (equity / 10000).toFixed(2) + '万',
+      '09:25 净值口径 · 当日收盘 ' + (lastAssetClose / 10000).toFixed(2) + '万', 'hi'],
+    ['策略总收益', pct(total),
+      '收盘口径 ' + pct(lastAssetClose / cap - 1) + ' · 买入持有 ' + pct(bhTotal), 'hi'],
     ['策略年化', pct(annual), n + ' 个交易日', ''],
     ['最大回撤', pct(maxdd), '峰值回撤口径', 'big'],
     ['平均仓位', pct(avgEx), '空仓 ' + flat + ' 天 / 调仓 ' + turns + ' 次', ''],
@@ -1651,10 +1675,7 @@ function runBacktest(feedback) {
     ' · 仓位表 [' + tab.map(function (x) { return x.toFixed(2); }).join(', ') + ']' +
     ' · 门槛 ' + gate + ' 档 · 佣金 ' + (fee * 10000).toFixed(1) + '‱ ×2 · 印花税 ' +
     (tax * 1000).toFixed(1) + '‰（减仓）· 滑点 ' + (slip * 10000).toFixed(1) + '‱ ×2';
-  spTable('tr-detail', ['基准日', '预测方向', '09:25 竞价', '次日涨跌', '把握度', '动作',
-    '买入股价', '卖出股价', '股数(100股/手)', '成交金额(元)', '佣金(元)', '印花税(元)', '滑点(元)', '判断',
-      '当日仓位', '当前总资产(元)', '当前总盈亏(元)'], rows);
-  $('tr-detail').setAttribute('data-t1-block', t1Blocked);
+  renderTradeDetail(rows, t1Blocked);
   trCurve(curve, bhCurve, P);
   $('tr-period-note').textContent = '生效时段：' + P.start + ' → ' + P.end + ' · 共 ' + P.n +
     ' 个交易日 · 期末 ' + (equity / 10000).toFixed(2) + '万 / 收益 ' + pct(total);
@@ -1701,6 +1722,9 @@ function boot() {
     if (e.target && e.target.id === 'tr-strategy-date') setStrategyDate(e.target.value);
   });
   $('vault-update').onclick = updateVault;
+  $('tr-detail-view').onchange = function () {
+    if (LAST_DETAIL) renderTradeDetail(LAST_DETAIL, LAST_T1_BLOCK);
+  };
   $('tr-run').onclick = function () { runBacktest(true); };
   $('tr-ticket').onchange = function () { renderTradeSelectors('ticket'); runBacktest(true); };
   $('tr-model').onchange = function () { renderTradeSelectors('model'); runBacktest(true); };
