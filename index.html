@@ -102,9 +102,37 @@ main{min-width:0}
 .tl-lab{display:flex;justify-content:space-between;font-size:11px;color:var(--sub);margin:0 6px 8px}
 .tl-lab b{color:var(--ink);font-weight:600}
 .quick{display:flex;flex-wrap:wrap;gap:6px}
-.trade-detail-scroll{max-height:520px}
-.trade-detail-scroll table{font-size:11px}
-.trade-detail-scroll th,.trade-detail-scroll td{padding:5px 7px}
+.tl-cal{display:flex;gap:8px;margin:4px 0 0}
+.tl-cal label{flex:1;min-width:0;display:flex;align-items:center;gap:5px;font-size:11px;color:var(--sub)}
+.tl-cal input[type=date]{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;
+  padding:5px 6px;font-size:11.5px;color:var(--ink);background:#fff}
+.trade-detail-scroll{max-height:520px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.trade-detail-scroll table{font-size:11px;border-collapse:separate;border-spacing:0}
+.trade-detail-scroll thead th{position:sticky;top:0;z-index:3;background:#eef4fa;color:#38536d;
+  font-weight:600;letter-spacing:.2px;border-bottom:1px solid #d8e3ee;padding:9px 10px}
+.trade-detail-scroll tbody tr:nth-child(even){background:#f9fbfd}
+.trade-detail-scroll tbody tr:hover{background:#eaf3fb}
+.trade-detail-scroll td{padding:6px 10px;border-bottom:1px solid #f0f3f7;color:#425466}
+.trade-detail-scroll th:first-child,.trade-detail-scroll td:first-child{position:sticky;left:0;z-index:2;
+  background:#eef4fa;font-weight:600;color:#38536d}
+.trade-detail-scroll tbody tr:nth-child(even) td:first-child{background:#f2f7fb}
+.trade-detail-scroll tbody tr:hover td:first-child{background:#eaf3fb}
+.jbadge{display:inline-block;min-width:24px;padding:2px 8px;border-radius:10px;font-size:11px;
+  font-weight:600;text-align:center}
+.jbadge.pos{color:var(--up);background:#fdeeee}
+.jbadge.neg{color:var(--down);background:#eaf6ef}
+.next-card{border:1.5px solid var(--accent);border-radius:10px;background:#f4f8fc;
+  padding:12px 14px;margin-top:13px}
+.next-card .nh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:13px;
+  font-weight:600;color:var(--ink);margin-bottom:9px}
+.next-card .nh span{font-size:11px;font-weight:400;color:var(--sub)}
+.next-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.next-grid .ni{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.next-grid .ni .lb{font-size:10.5px;color:var(--sub)}
+.next-grid .ni .vl{font-size:16px;font-weight:600;color:var(--ink);margin-top:3px}
+.next-grid .ni.hi .vl{color:var(--up)}
+.next-card .nn{font-size:11px;color:var(--sub);line-height:1.55;margin-top:9px}
+#tr-chart{border:1px solid var(--line);border-radius:10px;padding:10px 8px 6px;background:#fff}
 @media(max-width:1250px){.trade-layout{grid-template-columns:1fr}}
 .quick button{font-size:11px;padding:5px 9px;white-space:nowrap}
 .quick button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
@@ -279,6 +307,10 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
       <div class="cg period-cg"><div class="h">模拟时段 <span>全周期直线 · 起止双滑块</span></div><div class="body">
         <div class="pr"><div class="l">快捷预设<small>只按年给快捷；全周期在下拉里</small></div><div class="c">
           <select id="tr-range"></select></div></div>
+        <div class="tl-cal">
+          <label>起 <input type="date" id="tr-date-from"></label>
+          <label>止 <input type="date" id="tr-date-to"></label>
+        </div>
         <div class="tl-wrap">
           <div class="tl-line"><div class="tl-fill" id="tl-fill"></div></div>
           <input type="range" class="tl-range r-from" id="tr-slider-from" min="0" max="705" value="0">
@@ -288,7 +320,6 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
         <div class="quick" id="tr-quick">
           <button type="button" data-q="2024">2024 年</button><button type="button" data-q="2025">2025 年</button>
           <button type="button" data-q="2026">2026 年</button></div>
-        <input type="hidden" id="tr-date-from"><input type="hidden" id="tr-date-to">
         <div class="note" id="tr-period-note" style="margin:8px 0 0"></div>
       </div></div>
       <div class="ctrl-groups" style="grid-template-columns:1fr">
@@ -313,11 +344,11 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
         <h2>回测结果 · 收益与三项预测胜率 <span class="badge" id="tr-badge"></span></h2>
         <div class="desc" id="tr-desc"></div>
         <div class="grid-stats" id="tr-stats"></div>
+        <div class="next-card" id="tr-next"></div>
         <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">资金曲线（策略 vs 买入持有）</div>
-        <div id="tr-chart" style="border:1px solid var(--line);border-radius:8px;padding:8px;background:#fbfcfe"></div>
+        <div id="tr-chart"></div>
         <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">逐日成交明细（前 60 行 · 左右滑动看全部列）</div>
         <div class="scroll trade-detail-scroll"><table id="tr-detail"></table></div>
-        <div class="note" id="tr-detail-note"></div>
         <div class="note" id="tr-verdict"></div>
       </div>
      </div>
@@ -1060,6 +1091,7 @@ function renderTradeRanges(M) {
   var N = Math.max(1, D.length - 1), sf = $('tr-slider-from'), st = $('tr-slider-to');
   sf.min = st.min = 0; sf.max = st.max = N;
   sf.value = P.from; st.value = P.to;
+  a.min = b.min = D[0] || ''; a.max = b.max = D[D.length - 1] || '';
   a.value = P.start; b.value = P.end;
   $('tl-from-lab').textContent = P.start; $('tl-to-lab').textContent = P.end;
   var lo = P.from / N * 100, hi = P.to / N * 100;
@@ -1112,6 +1144,28 @@ function tradeQuick(q, M) {
     $('tr-date-from').value = D[fi]; $('tr-date-to').value = D[ti];
   }
   renderTradeRanges(m);
+  runBacktest(true);
+}
+/* 日历与线段滑块共同控制：日历可精准选日，自动吸附到最近的实际交易日并同步滑块 */
+function onTradeDate(which) {
+  var M = activeModel(), D = M.dates || [];
+  var el = $(which === 'from' ? 'tr-date-from' : 'tr-date-to'), v = el.value;
+  if (!v) return;
+  var i = -1, k;
+  if (which === 'from') {
+    for (k = 0; k < D.length; k++) if (D[k] >= v) { i = k; break; }
+    if (i < 0) i = D.length - 1;
+  } else {
+    for (k = D.length - 1; k >= 0; k--) if (D[k] <= v) { i = k; break; }
+    if (i < 0) i = 0;
+  }
+  var sf = $('tr-slider-from'), st = $('tr-slider-to');
+  TRADE_QUICK = ''; $('tr-range').value = 'custom';
+  if (which === 'from') { sf.value = i; if (Number(st.value) < i) st.value = i; }
+  else { st.value = i; if (Number(sf.value) > i) sf.value = i; }
+  $('tr-date-from').value = D[Number(sf.value)] || '';
+  $('tr-date-to').value = D[Number(st.value)] || '';
+  renderTradeRanges(M);
   runBacktest(true);
 }
 /* 全周期直线上的起止双滑块：拖动即自动切到自定义时段并重算 */
@@ -1168,31 +1222,87 @@ function renderTradeSelectors(mode) {
 }
 function initTradeTab() { renderTradeSelectors('init'); }
 function trCurve(curve, bhCurve, P) {
-  var W = 680, H = 220, pad = 34;
+  var W = 680, H = 244, padL = 44, padR = 14, padT = 16, padB = 36;
   var all = curve.concat(bhCurve), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
   if (!isFinite(lo) || !isFinite(hi) || hi - lo < 1e-9) { lo -= 1; hi += 1; }
-  var px = function (i, n) { return pad + (W - 2 * pad) * i / Math.max(1, n - 1); };
-  var py = function (v) { return H - pad - (H - 2 * pad) * (v - lo) / (hi - lo); };
-  var line = function (a, color, dash) {
-    var step = Math.max(1, Math.floor(a.length / 680));
-    var pts = [];
-    for (var i = 0; i < a.length; i += step) pts.push(px(i, a.length).toFixed(1) + ',' + py(a[i]).toFixed(1));
-    var last = a.length - 1;
-    pts.push(px(last, a.length).toFixed(1) + ',' + py(a[last]).toFixed(1));
-    return '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + color +
-      '" stroke-width="2"' + (dash ? ' stroke-dasharray="5 4"' : '') + '/>';
+  var px = function (i, n) { return padL + (W - padL - padR) * i / Math.max(1, n - 1); };
+  var py = function (v) { return H - padB - (H - padT - padB) * (v - lo) / (hi - lo); };
+  var pts = function (a) {
+    var step = Math.max(1, Math.floor(a.length / 680)), out = [];
+    for (var i = 0; i < a.length; i += step) out.push([px(i, a.length), py(a[i])]);
+    var z = a.length - 1;
+    out.push([px(z, a.length), py(a[z])]);
+    return out;
   };
+  var path = function (a) {
+    return 'M' + pts(a).map(function (x) { return x[0].toFixed(1) + ',' + x[1].toFixed(1); }).join(' L');
+  };
+  var cp = pts(curve), ep = cp[cp.length - 1];
+  var area = path(curve) + ' L' + ep[0].toFixed(1) + ',' + (H - padB) +
+    ' L' + cp[0][0].toFixed(1) + ',' + (H - padB) + ' Z';
   var grid = [0, .25, .5, .75, 1].map(function (q) {
     var v = lo + (hi - lo) * q, y = py(v).toFixed(1);
-    return '<line x1="' + pad + '" y1="' + y + '" x2="' + (W - pad) + '" y2="' + y +
-      '" stroke="var(--line)" stroke-width="1"/><text x="4" y="' + (Number(y) - 3).toFixed(1) +
-      '" font-size="10" fill="var(--sub)">' + (v / 10000).toFixed(1) + '万</text>';
+    return '<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y +
+      '" stroke="var(--line)" stroke-width="0.8" stroke-dasharray="3 4"/>' +
+      '<text x="4" y="' + (Number(y) + 3).toFixed(1) + '" font-size="10" fill="var(--sub)">' +
+      (v / 10000).toFixed(1) + '万</text>';
   }).join('');
+  var legend = '<rect x="' + (W - 196) + '" y="6" width="10" height="10" rx="2" fill="var(--accent)"/>' +
+    '<text x="' + (W - 181) + '" y="15" font-size="10" fill="var(--sub)">策略净值</text>' +
+    '<rect x="' + (W - 106) + '" y="6" width="10" height="10" rx="2" fill="var(--big)"/>' +
+    '<text x="' + (W - 91) + '" y="15" font-size="10" fill="var(--sub)">买入持有</text>';
   $('tr-chart').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto">' +
-    grid + line(bhCurve, 'var(--big)', true) + line(curve, 'var(--accent)', false) +
-    '<text x="' + pad + '" y="' + (H - 8) + '" font-size="10" fill="var(--sub)">蓝实线 = 策略净值；橙虚线 = 买入持有</text>' +
-    (P ? '<text x="' + (W - pad) + '" y="' + (H - 8) + '" text-anchor="end" font-size="10" fill="var(--sub)">' +
+    grid + '<path d="' + area + '" fill="var(--accent)" fill-opacity="0.09"/>' +
+    '<path d="' + path(bhCurve) + '" fill="none" stroke="var(--big)" stroke-width="1.8" stroke-dasharray="5 4"/>' +
+    '<path d="' + path(curve) + '" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/>' +
+    '<circle cx="' + ep[0].toFixed(1) + '" cy="' + ep[1].toFixed(1) + '" r="3.5" fill="#fff" stroke="var(--accent)" stroke-width="2"/>' +
+    '<text x="' + (ep[0] - 6).toFixed(1) + '" y="' + (ep[1] - 10).toFixed(1) + '" text-anchor="end" font-size="11" ' +
+    'font-weight="600" fill="var(--accent)">' + (curve[curve.length - 1] / 10000).toFixed(2) + '万</text>' +
+    legend +
+    '<text x="' + padL + '" y="' + (H - 9) + '" font-size="10" fill="var(--sub)">09:25 调仓 · 期末净值见右上标注</text>' +
+    (P ? '<text x="' + (W - padR) + '" y="' + (H - 9) + '" text-anchor="end" font-size="10" fill="var(--sub)">' +
       esc(P.start) + ' → ' + esc(P.end) + '</text>' : '') + '</svg>';
+}
+/* 下一交易日策略：所选模拟时段结束后的第一个交易日（仍在样本外数据池内）。
+   方向取已冻结预测串，价格取 09:25 可得成交价，绝不读该日收益 / 结果。*/
+function renderNextSession(S) {
+  var box = $('tr-next'), D = S.D, j = S.P.to + 1;
+  if (j >= D.length) {
+    box.innerHTML = '<div class="nh">下一交易日策略 <span>已到样本外数据池末端</span></div>' +
+      '<div class="nn">所选时段已覆盖全部可用交易日，数据池内没有后续交易日；本页不产生真实世界的前向交易信号。</div>';
+    return;
+  }
+  var d = Number(S.pred[j] === undefined ? 1 : S.pred[j]);
+  var q = S.LV[j] === undefined ? 0 : S.LV[j];
+  var px = (S.M.price_0925 || [])[j] || 0, gp = S.G[j] || 0;
+  var target = S.exposure, canBuy = true;
+  if (d === 2 || (S.buyMode === 'non_down' && d === 1)) {
+    if (S.buyMode === 'up_gap' && Math.abs(gp) > S.gf / 2) canBuy = false;
+    if (Math.abs(gp) >= S.gf) canBuy = false;
+    if (S.limitOn && gp >= 0.049) canBuy = false;
+    target = canBuy && q >= S.gate ? S.tab[q] : 0;
+  } else if (d === 0) {
+    var frac = q >= S.gate ? (S.confOn ? S.sellFrac[q] : 1) : 0;
+    target = S.exposure * (1 - frac);
+  }
+  var delta = target - S.exposure, amt = Math.abs(delta) * S.equity;
+  var shares = px > 0 ? Math.floor(amt / px / 100) * 100 : 0;
+  var act = delta > 1e-9 ? '买入' : delta < -1e-9 ? '卖出' : '不动';
+  var cost = amt * S.fee + amt * S.slip + (delta < 0 ? amt * S.tax : 0);
+  var items = [
+    ['交易日', D[j]], ['冻结方向', DIRS[d]], ['把握档', q + ' 档'],
+    ['当前仓位', pct(S.exposure, 0)], ['目标仓位', pct(target, 0)],
+    ['建议动作', act, 'hi'], ['股数（100 股/手）', String(shares) + ' 股'],
+    ['09:25 成交价', px ? px.toFixed(2) + ' 元' : '—'],
+    ['成交金额', amt.toFixed(0) + ' 元'], ['预估费用', cost.toFixed(2) + ' 元']
+  ];
+  box.innerHTML = '<div class="nh">下一交易日策略 <span>所选时段结束后的第一个交易日 · ' + D[j] + '</span></div>' +
+    '<div class="next-grid">' + items.map(function (x) {
+      return '<div class="ni ' + (x[2] || '') + '"><div class="lb">' + esc(x[0]) + '</div>' +
+        '<div class="vl">' + esc(x[1]) + '</div></div>';
+    }).join('') + '</div>' +
+    '<div class="nn">方向取已冻结预测串、价格取 T+1 09:25 可得成交价，未使用该日收益或结果；' +
+    '股数按整手 100 股换算。本页是历史回放，不产生真实世界的前向交易信号。</div>';
 }
 /* 结果屏蔽准入：预测串必须在结果数据装载之前冻结并留 SHA；
    网页端没有任何预测函数，只按冻结串做机械成交。校验不过一律拒绝计算预期收益。*/
@@ -1273,10 +1383,10 @@ function runBacktest(feedback) {
     }
     var delta = target - exposure, eqBefore = equity;
     var amt = 0, comm = 0, stamp = 0, slipFee = 0, shares = 0;
+    var p0925 = (M.price_0925 || [])[i] || 0;
     if (Math.abs(delta) > 1e-9) {
       amt = Math.abs(delta) * eqBefore;
       comm = amt * fee; slipFee = amt * slip; stamp = delta < 0 ? amt * tax : 0;
-      var p0925 = (M.price_0925 || [])[i];
       shares = p0925 > 0 ? Math.floor(amt / p0925 / 100) * 100 : 0;
       var cost = Math.abs(delta) * (fee + slip) + (delta < 0 ? Math.abs(delta) * tax : 0);
       equity *= 1 - cost;
@@ -1288,9 +1398,11 @@ function runBacktest(feedback) {
     peak = Math.max(peak, equity); maxdd = Math.max(maxdd, 1 - equity / peak);
     curve.push(equity); bhCurve.push(bh);
     if (rows.length < 60) rows.push([D[i], DIRS[d], pct(g), pct(r), '把握 ' + conf + ' 档', act,
+      (delta > 1e-9 && p0925 > 0) ? p0925.toFixed(2) + ' 元' : '—',
+      (delta < -1e-9 && p0925 > 0) ? p0925.toFixed(2) + ' 元' : '—',
       (delta > 1e-9 ? '+' : delta < -1e-9 ? '−' : '') + String(shares),
       amt.toFixed(0), comm.toFixed(2), stamp.toFixed(2), slipFee.toFixed(2),
-      '<span class="' + (h ? 'pos' : 'neg') + '">' + (h ? '对' : '错') + '</span>',
+      '<span class="jbadge ' + (h ? 'pos' : 'neg') + '">' + (h ? '对' : '错') + '</span>',
       pct(exposure, 0), (equity / 10000).toFixed(2) + '万', (bh / cap).toFixed(4)]);
   }
   var n = Math.max(1, P.n), total = equity / cap - 1;
@@ -1321,12 +1433,8 @@ function runBacktest(feedback) {
     ' · 门槛 ' + gate + ' 档 · 佣金 ' + (fee * 10000).toFixed(1) + '‱ ×2 · 印花税 ' +
     (tax * 1000).toFixed(1) + '‰（减仓）· 滑点 ' + (slip * 10000).toFixed(1) + '‱ ×2';
   spTable('tr-detail', ['基准日', '预测方向', '09:25 竞价', '次日涨跌', '把握度', '动作',
-    '股数(100股/手)', '成交金额(元)', '佣金(元)', '印花税(元)', '滑点(元)', '判断',
+    '买入股价', '卖出股价', '股数(100股/手)', '成交金额(元)', '佣金(元)', '印花税(元)', '滑点(元)', '判断',
     '当日仓位', '策略净值', '买入持有倍数'], rows);
-  $('tr-detail-note').textContent = '股数按 09:25 前复权成交价 open(T+1) 向下取整到 100 股/手，仅作展示；' +
-    '成交金额 = |仓位变动| × 调仓前净值，佣金 / 印花税 / 滑点按该金额计费，与净值引擎逐笔对账；' +
-    '印花税只在减仓（卖出）时收，佣金是券商交易通道服务费，个人和机构都要付（机构费率通常可谈更低）；' +
-    '判断对错按 1% 容错判分，对红错绿。';
   trCurve(curve, bhCurve, P);
   $('tr-period-note').textContent = '生效时段：' + P.start + ' → ' + P.end + ' · 共 ' + P.n +
     ' 个交易日 · 期末 ' + (equity / 10000).toFixed(2) + '万 / 收益 ' + pct(total);
@@ -1360,6 +1468,9 @@ function runBacktest(feedback) {
     ['如实标注', '仓位参数只在训练池上选，样本外只做一次复核；置换显著不能外推为未来收益，不承诺「确保收益最大化」'],
     ['免责声明', '本页为历史回放与参数测试台，不构成投资建议，不产生前向交易信号']
   ].map(function (x) { return '<div>' + esc(x[0]) + '：' + esc(x[1]) + '</div>'; }).join('');
+  renderNextSession({ M: M, P: P, D: D, G: G, pred: pred, LV: LV, tab: tab,
+    sellFrac: sellFrac, confOn: confOn, gate: gate, buyMode: buyMode, gf: gf,
+    limitOn: limitOn, fee: fee, tax: tax, slip: slip, equity: equity, exposure: exposure });
   if (feedback) {
     $('tr-note').textContent = '✓ ' + new Date().toLocaleTimeString('zh-CN', { hour12: false }) +
       ' 已回测 · ' + P.start + '→' + P.end + ' · 期末 ' + (equity / 10000).toFixed(2) + '万 / 收益 ' + pct(total) +
@@ -1386,6 +1497,8 @@ function boot() {
   $('tr-range').onchange = function () { renderTradeRanges(activeModel()); runBacktest(true); };
   $('tr-slider-from').oninput = function () { onTradeSlider('from'); };
   $('tr-slider-to').oninput = function () { onTradeSlider('to'); };
+  $('tr-date-from').onchange = function () { onTradeDate('from'); };
+  $('tr-date-to').onchange = function () { onTradeDate('to'); };
   Array.prototype.forEach.call($('tr-quick').querySelectorAll('button'), function (btn) {
     btn.onclick = function () { tradeQuick(btn.getAttribute('data-q')); };
   });
