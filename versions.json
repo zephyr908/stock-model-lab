@@ -1,6 +1,6 @@
 {
  "protocol": "model_lab_versions_v1",
- "updated_at": "2026-12-06T05:22:02+08:00",
+ "updated_at": "2026-12-06T05:55:58+08:00",
  "how_to_add_future_version": [
   "在 versions 数组末尾追加一条；id 唯一（建议 V29、V30…），网页加载后自动出现在可选版本里",
   "family 选 lut1 / lut2 / abstain 之一即可获得参数重算能力；frozen_only 只回放冻结预测；archive 只作档案",
