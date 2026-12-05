@@ -407,6 +407,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
           <table class="cutoff-metrics" id="cutoff-metrics"></table>
           <div class="cutoff-chain" id="exec-calib"></div>
           <div class="cutoff-chain" id="drift-risk"></div>
+          <div class="cutoff-chain" id="three-problem"></div>
           <div class="note" id="cutoff-note" style="margin:8px 0 0"></div>
         </div></div>
       </div>
@@ -1406,6 +1407,32 @@ function renderCutoff() {
     $('drift-risk').setAttribute('data-dn2', f.dn_le_2pct);
     $('drift-risk').setAttribute('data-scenario', u.limit_up_then_dn2);
     $('drift-risk').setAttribute('data-sign', p2(w.sign_disagree_share));
+  }
+  var TP = TRADE.three_problem_r1;
+  if (TP && TP.q1) {
+    var Q1 = TP.q1, Q2 = TP.q2, Q3 = TP.q3, PM = TP.permutation;
+    var bcv = (Q1.three.q1_best_cv || Q1.three.q1_final).big.rate * 100;
+    $('three-problem').innerHTML = '<b>三问题第一轮 · 训练池选规，样本外冻结后一次判分</b>' +
+      '① 大波动胜率：训练池大波动 CV 更高且稳定的只有 ' + esc(String(Q1.strict_better[0] || 'cmb|ABD')) +
+      '，样本外大波动仍 ' + bcv.toFixed(2) + '%、总胜率 ' +
+      ((Q1.three.q1_best_cv || Q1.three.q1_final).total.rate * 100).toFixed(2) +
+      '%（定稿 74.36%），本轮无提升，定稿维持 cmb|ABD；置换对照 ' + (PM.q1_final * 100).toFixed(2) + '%。<br>' +
+      '② 多日路径与买卖策略：未来 3 日方向档 ' + (Q2.trend3_oos.rate * 100).toFixed(2) +
+      '%（常数涨基线 ' + (Q2.trend3_oos.const_up_baseline * 100).toFixed(2) + '%、置换 ' +
+      (PM.q2_trend3 * 100).toFixed(2) + '%），几乎无判别力，'
+      + '「预判未来几天跌就多卖、谷底多买」目前不成立；' +
+      '用该档做风控型仓位试点 ' + Q2.strategy_frozen_eval.trend3_sizing.total_return.toFixed(2) +
+      '% vs ' + Q2.strategy_frozen_eval.baseline_confidence.total_return.toFixed(2) + '%，' +
+      '回撤 ' + Q2.strategy_frozen_eval.trend3_sizing.mdd.toFixed(2) + '%，调仓 ' +
+      Q2.strategy_frozen_eval.trend3_sizing.turns + ' vs ' +
+      Q2.strategy_frozen_eval.baseline_confidence.turns + ' 次，收益来自少调仓省费用，不是预测能力。<br>' +
+      '③ 执行时点：A/B/D 覆盖只在 ' + Q3.changed_days + '/' + (TRADE.premarket_days || []).length +
+      ' 天改变方向；T 日盘后可预计算把握度档/仓位表/费用/股数，09:25 只做查表确认，' +
+      '分析时间移出关键路径；骨架仍依赖 gap，不能全前置；成交价漂移仍需 706 天分钟数据。';
+    $('three-problem').setAttribute('data-q1-big', bcv.toFixed(2));
+    $('three-problem').setAttribute('data-q2-trend', (Q2.trend3_oos.rate * 100).toFixed(2));
+    $('three-problem').setAttribute('data-q3-changed', Q3.changed_days);
+    $('three-problem').setAttribute('data-strategy', Q2.strategy_frozen_eval.trend3_sizing.total_return.toFixed(2));
   }
   $('cutoff-note').textContent = '09:00 信息集大波动 ' + (B.big.rate * 100).toFixed(2) +
     '% vs 常数跌基线 ' + (B.big.const_down_baseline * 100).toFixed(2) + '%（置换对照 ' +
