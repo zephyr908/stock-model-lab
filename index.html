@@ -446,8 +446,12 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
               <option value="non_down">判涨或判平</option></select></div></div>
           <div class="pr"><div class="l">竞价过滤阈值<small>gap 绝对值超过则放弃买入；10 为不过滤</small></div><div class="c">
             <input type="number" id="tr-gapfilter" value="10" min="0" max="10" step="0.1"><span class="unit">%</span></div></div>
-          <div class="pr"><div class="l">ST 涨跌停约束<small>开盘涨停无法买入；定稿口径未启用</small></div><div class="c">
-            <select id="tr-limit"><option value="0" selected>关闭（定稿口径）</option><option value="1">开启（±5%）</option></select></div></div>
+          <div class="pr"><div class="l">盘前涨跌停约束<small>涨停无法买入 · 跌停无法卖出（±5%）</small></div><div class="c">
+            <select id="tr-limit"><option value="1" selected>开启（±5%）</option><option value="0">关闭（旧口径对照）</option></select></div></div>
+          <div class="pr"><div class="l">盘前操作窗口<small>09:25 拿到盘前信息到下单的最少分钟数</small></div><div class="c">
+            <select id="tr-latency"><option value="5" selected>5 分钟 · 09:30 下单</option>
+              <option value="10">10 分钟 · 09:35 下单</option><option value="15">15 分钟 · 09:40 下单</option>
+              <option value="30">30 分钟 · 09:55 下单</option></select></div></div>
         </div></div>
         <div class="cg"><div class="h">成本参数 <span>券商 / 税费 / 成交价差</span></div><div class="body">
           <div class="pr"><div class="l">佣金<small>券商收，个人交易也有；万分之</small></div><div class="c">
@@ -1320,7 +1324,7 @@ function renderVault() {
       esc(x.last || (x.rows === null ? '二进制' : '—')) +
       (x.rows === null || x.rows === undefined ? '' : ' · ' + x.rows + ' 行') + '</b></div>';
   }).join('');
-  $('vault-note').textContent = 'A股 T+1：当日买入份额次日才可卖 · 最近检查 ' +
+  $('vault-note').textContent = 'A股 T+1：当日买入份额次日才可卖 · 缺口：09:30 后分时/盘口未接入 · 最近检查 ' +
     (v.last_checked ? String(v.last_checked).slice(0, 16).replace('T', ' ') : '—');
 }
 function updateVault() {
@@ -1355,7 +1359,7 @@ function initTradeTab() {
 }
 /* 逐日成交明细分页：全部交易记录可查；默认 20 条/页，可切 20/50/100；
    可正序/倒序，可自由翻页；标题写清本页范围与全时段天数。*/
-var LAST_DETAIL = null, LAST_T1_BLOCK = 0, DETAIL_PAGE = 1;
+var LAST_DETAIL = null, LAST_T1_BLOCK = 0, LAST_LIMIT_BLOCK = 0, DETAIL_PAGE = 1;
 var DETAIL_HEAD = ['基准日', '预测方向', '09:25 竞价', '次日涨跌', '把握度', '动作',
   '买入股价', '卖出股价', '股数(100股/手)', '成交金额(元)', '佣金(元)', '印花税(元)', '滑点(元)', '判断',
   '当日仓位', '当前总资产(元)', '当前总盈亏(元)'];
@@ -1363,8 +1367,9 @@ function detailPages() {
   var n = LAST_DETAIL ? LAST_DETAIL.length : 0;
   return Math.max(1, Math.ceil(n / (Number($('tr-detail-size').value) || 20)));
 }
-function renderTradeDetail(rows, t1Blocked, reset) {
+function renderTradeDetail(rows, t1Blocked, reset, limitBlocked) {
   LAST_DETAIL = rows; LAST_T1_BLOCK = t1Blocked || 0;
+  LAST_LIMIT_BLOCK = limitBlocked || 0;
   if (reset) DETAIL_PAGE = 1;
   var size = Number($('tr-detail-size').value) || 20;
   var pages = detailPages();
@@ -1373,6 +1378,7 @@ function renderTradeDetail(rows, t1Blocked, reset) {
   var st = (DETAIL_PAGE - 1) * size, v = seq.slice(st, st + size);
   spTable('tr-detail', DETAIL_HEAD, v);
   $('tr-detail').setAttribute('data-t1-block', LAST_T1_BLOCK);
+  $('tr-detail').setAttribute('data-limit-block', LAST_LIMIT_BLOCK);
   $('tr-detail-page').textContent = DETAIL_PAGE + ' / ' + pages;
   $('tr-detail-scope').textContent = '第 ' + DETAIL_PAGE + '/' + pages + ' 页 · 本页 ' + v.length +
     ' 条 · ' + (v.length ? v[0][0] + ' → ' + v[v.length - 1][0] : '—') +
@@ -1388,7 +1394,7 @@ function detailGo(where) {
   if (where === 'next') DETAIL_PAGE++;
   if (where === 'last') DETAIL_PAGE = pages;
   DETAIL_PAGE = Math.max(1, Math.min(pages, DETAIL_PAGE));
-  if (LAST_DETAIL) renderTradeDetail(LAST_DETAIL, LAST_T1_BLOCK);
+  if (LAST_DETAIL) renderTradeDetail(LAST_DETAIL, LAST_T1_BLOCK, false, LAST_LIMIT_BLOCK);
 }
 function trCurve(curve, bhCurve, P) {
   var W = 680, H = 244, padL = 44, padR = 14, padT = 16, padB = 36;
@@ -1519,19 +1525,20 @@ function renderStrategyBody(S, C) {
   var px = (S.M.price_0925 || [])[j] || 0, gp = S.G[j] || 0;
   var cur = S.exBefore[j] === undefined ? S.exposure : S.exBefore[j];
   var eq = S.eqBefore[j] === undefined ? S.equity : S.eqBefore[j];
-  var target = cur, canBuy = true;
+  var target = cur, canBuy = true, blockedAct = '';
   if (d === 2 || (S.buyMode === 'non_down' && d === 1)) {
     if (S.buyMode === 'up_gap' && Math.abs(gp) > S.gf / 2) canBuy = false;
     if (Math.abs(gp) >= S.gf) canBuy = false;
-    if (S.limitOn && gp >= 0.049) canBuy = false;
     target = canBuy && q >= S.gate ? S.tab[q] : 0;
   } else if (d === 0) {
     var frac = q >= S.gate ? (S.confOn ? S.sellFrac[q] : 1) : 0;
     target = cur * (1 - frac);
   }
+  if (S.limitOn && gp >= 0.049 && target > cur + 1e-9) { target = cur; blockedAct = '涨停无法买入'; }
+  if (S.limitOn && gp <= -0.049 && target < cur - 1e-9) { target = cur; blockedAct = '跌停无法卖出'; }
   var delta = target - cur, amt = Math.abs(delta) * eq;
   var shares = px > 0 ? Math.floor(amt / px / 100) * 100 : 0;
-  var act = delta > 1e-9 ? '买入' : delta < -1e-9 ? '卖出' : '不动';
+  var act = blockedAct || (delta > 1e-9 ? '买入' : delta < -1e-9 ? '卖出' : '不动');
   var cost = amt * S.fee + amt * S.slip + (delta < 0 ? amt * S.tax : 0);
   var items = [
     ['交易日', sel], ['冻结方向', DIRS[d]], ['把握档', q + ' 档'],
@@ -1576,9 +1583,13 @@ function runBacktest(feedback) {
   if (!TRADE_READY) return;
   var cap = Math.max(1000, trNum('tr-capital', 100000)), capPos = Math.min(1, Math.max(0, trNum('tr-pos', 100) / 100));
   var buyMode = $('tr-buy').value;
+  var latency = Math.max(5, Math.round(trNum('tr-latency', 5)));
+  var orderAt = '09:' + ('0' + (25 + latency)).slice(-2);
   var gf = trNum('tr-gapfilter', 10) / 100, limitOn = $('tr-limit').value === '1';
   var fee = trNum('tr-fee', 2.5) / 10000, tax = trNum('tr-tax', 1) / 1000,
-      slip = trNum('tr-slip', 2) / 10000, bigline = trNum('tr-bigline', 2) / 100;
+      slipBase = trNum('tr-slip', 2) / 10000, bigline = trNum('tr-bigline', 2) / 100;
+  // 操作窗口越长，09:25 代理价与实际成交价的偏离风险越大：滑点按窗口/5 倍显式计价
+  var slip = slipBase * (latency / 5);
   var confOn = $('tr-conf-on').value === '1', defn = $('tr-conf-def').value,
       shape = $('tr-conf-shape').value, lo = Math.min(1, Math.max(0, trNum('tr-conf-lo', 0.25))),
       gate = Math.max(0, Math.min(4, Math.round(trNum('tr-conf-gate', 0)))),
@@ -1607,7 +1618,7 @@ function runBacktest(feedback) {
   var lastAssetClose = cap;
   var exBefore = [], eqBefore = [];
   // A股 T+1：当日买入份额当日锁定，下一交易日才解锁可卖
-  var freeEx = 0, t1Blocked = 0;
+  var freeEx = 0, t1Blocked = 0, limitBlockUp = 0, limitBlockDn = 0;
   var hit = 0, cnt = 0, bg_n = 0, bg_hit = 0, sm_n = 0, sm_hit = 0;
   for (var i = from; i <= to; i++) {
     var r = R[i], g = G[i], d = Number(pred[i]);
@@ -1628,7 +1639,6 @@ function runBacktest(feedback) {
       var canBuy = true;
       if (buyMode === 'up_gap' && Math.abs(g) > gf / 2) canBuy = false;
       if (Math.abs(g) >= gf) canBuy = false;
-      if (limitOn && g >= 0.049) canBuy = false;
       target = canBuy && conf >= gate ? tab[conf] : 0;
       if (target > exposure) act = '加仓至 ' + pct(target, 0);
       else if (target < exposure) act = '减仓至 ' + pct(target, 0);
@@ -1639,6 +1649,13 @@ function runBacktest(feedback) {
       act = target < exposure - 1e-9 ? '判跌减仓 → ' + pct(target, 0) : '判跌不动';
     } else {
       act = '判平不动';
+    }
+    // 盘前涨跌停可执行性：开盘涨停无法买入（只禁加仓、不清仓），跌停无法卖出（只禁减仓）
+    if (limitOn && g >= 0.049 && target > exposure + 1e-9) {
+      target = exposure; act = '涨停无法买入'; limitBlockUp++;
+    }
+    if (limitOn && g <= -0.049 && target < exposure - 1e-9) {
+      target = exposure; act = '跌停无法卖出'; limitBlockDn++;
     }
     // T+1 守卫：卖出量不得超过上一交易日已解锁的可卖份额，杜绝当天买当天卖
     if (target < exposure - 1e-9 && exposure - target > freeEx + 1e-9) {
@@ -1707,11 +1724,13 @@ function runBacktest(feedback) {
     ' · ' + P.label + ' ' + P.start + '→' + P.end +
     (confOn ? ' · 按把握调仓' : ' · 固定仓位');
   $('tr-desc').textContent = (M.name || '定制模型') + ' · 模拟时段 ' + P.start + ' → ' + P.end +
-    '（' + P.n + ' 个交易日） · 成交：T+1 09:25 集合竞价开盘价调仓 · 把握度 ' + defn +
+    '（' + P.n + ' 个交易日） · 盘前信息 09:25 → 操作 ' + latency + ' 分钟 → ' + orderAt +
+    ' 下单成交 · 成交价用 09:25 开盘价代理（无 09:30 后分时）· 窗口滑点 ×' +
+    (latency / 5).toFixed(1) + ' · 把握度 ' + defn +
     ' · 仓位表 [' + tab.map(function (x) { return x.toFixed(2); }).join(', ') + ']' +
     ' · 门槛 ' + gate + ' 档 · 佣金 ' + (fee * 10000).toFixed(1) + '‱ ×2 · 印花税 ' +
     (tax * 1000).toFixed(1) + '‰（减仓）· 滑点 ' + (slip * 10000).toFixed(1) + '‱ ×2';
-  renderTradeDetail(rows, t1Blocked, true);
+  renderTradeDetail(rows, t1Blocked, true, limitBlockUp + limitBlockDn);
   trCurve(curve, bhCurve, P);
   $('tr-period-note').textContent = '生效时段：' + P.start + ' → ' + P.end + ' · 共 ' + P.n +
     ' 个交易日 · 期末 ' + (equity / 10000).toFixed(2) + '万 / 收益 ' + pct(total);
@@ -1764,6 +1783,7 @@ function boot() {
   ['first', 'prev', 'next', 'last'].forEach(function (w) {
     $('tr-detail-' + w).onclick = function () { detailGo(w); };
   });
+  $('tr-latency').onchange = function () { runBacktest(true); };
   $('tr-run').onclick = function () { runBacktest(true); };
   $('tr-ticket').onchange = function () { renderTradeSelectors('ticket'); runBacktest(true); };
   $('tr-model').onchange = function () { renderTradeSelectors('model'); runBacktest(true); };
@@ -1778,7 +1798,7 @@ function boot() {
   });
   $('tr-reset').onclick = function () {
     TRADE_QUICK = ''; STRATEGY_DATE = ''; CAL_MONTH = '';
-    ['tr-capital:100000', 'tr-pos:100', 'tr-buy:up', 'tr-gapfilter:10', 'tr-limit:0',
+    ['tr-capital:100000', 'tr-pos:100', 'tr-buy:up', 'tr-gapfilter:10', 'tr-limit:1', 'tr-latency:5',
      'tr-conf-on:1', 'tr-conf-def:peer_agree', 'tr-conf-shape:linear', 'tr-conf-lo:0.25',
      'tr-conf-gate:0', 'tr-conf-sell:linear', 'tr-fee:2.5', 'tr-tax:1', 'tr-slip:2',
      'tr-bigline:2', 'tr-range:all'].forEach(function (s) {
