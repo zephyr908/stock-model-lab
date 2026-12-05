@@ -245,8 +245,8 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
     <div class="card">
       <h2>模拟交易台 · 按冻结预测机械买卖 <span class="badge gold">独立标签页</span></h2>
       <div class="desc">当前标的 ST加加（002650）。预测由训练池拟合、只在严格样本外 706 天回放；
-        每天 09:25 拿到方向后按集合竞价开盘价建仓。默认执行参数来自训练池 5 折 walk-forward
-        最优交易候选（严门禁 3/5，未达定稿标准，仅作可复现探索）。这里是历史回放，不是前向交易信号。</div>
+        每天 09:25 拿到方向后按集合竞价开盘价调仓，按「判断把握度」决定买多少 / 减多少仓。
+        默认参数来自训练池 5 折 walk-forward 选出的 5/5 逐段门禁候选。这里是历史回放，不是前向交易信号。</div>
       <div class="ctrl-groups">
         <div class="cg"><div class="h">账户与数据 <span>回放设置</span></div><div class="body">
           <div class="pr"><div class="l">选择股票<small>当前只接入 ST加加单票专项</small></div><div class="c">
@@ -259,19 +259,35 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
             <select id="tr-range"><option value="all">全部样本外 706 天</option>
               <option value="near2y">近两年 487 天</option><option value="fresh">未触碰 348 天</option></select></div></div>
         </div></div>
-        <div class="cg"><div class="h">交易参数控件 <span>按预测安排买卖</span></div><div class="body">
-          <div class="pr"><div class="l">仓位比例<small>每次建仓动用的资金比例</small></div><div class="c">
+        <div class="cg"><div class="h">按把握调仓 <span>把握大买多 / 把握小买少或不买</span></div><div class="body">
+          <div class="pr"><div class="l">启用把握度仓位<small>关闭则回到固定满仓口径</small></div><div class="c">
+            <select id="tr-conf-on"><option value="1" selected>启用（训练池定稿）</option><option value="0">关闭</option></select></div></div>
+          <div class="pr"><div class="l">把握度依据<small>全部由 09:25 盘前信息构造</small></div><div class="c">
+            <select id="tr-conf-def"><option value="peer_agree" selected>同业共振 × 对齐数（定稿）</option>
+              <option value="abs_gap">竞价跳空绝对幅度</option><option value="align">三方竞价对齐数</option>
+              <option value="gap_align">跳空 × 对齐数</option><option value="vol_state">大波动倾向状态</option>
+              <option value="roll_gap">跳空 60 日滚动分位</option></select></div></div>
+          <div class="pr"><div class="l">仓位形状<small>5 档把握度映射到仓位</small></div><div class="c">
+            <select id="tr-conf-shape"><option value="linear" selected>线性</option>
+              <option value="quadratic">二次（更偏大把握）</option><option value="toponly">仅最高两档满仓</option></select></div></div>
+          <div class="pr"><div class="l">最低把握档仓位<small>最没把握时也买的少量；0 即不买</small></div><div class="c">
+            <input type="number" id="tr-conf-lo" value="0.25" min="0" max="1" step="0.05"><span class="unit">比例</span></div></div>
+          <div class="pr"><div class="l">把握门槛<small>低于该档则判涨不买、判跌不卖</small></div><div class="c">
+            <input type="number" id="tr-conf-gate" value="0" min="0" max="4" step="1"><span class="unit">档</span></div></div>
+          <div class="pr"><div class="l">判跌减仓方式<small>把握大卖多、把握小卖少或不卖</small></div><div class="c">
+            <select id="tr-conf-sell"><option value="linear" selected>按档线性减仓</option>
+              <option value="step">仅高把握档减仓</option></select></div></div>
+        </div></div>
+        <div class="cg"><div class="h">交易参数控件 <span>仓位上限与风控</span></div><div class="body">
+          <div class="pr"><div class="l">仓位上限<small>在把握度仓位上再乘的系数</small></div><div class="c">
             <input type="number" id="tr-pos" value="100" min="10" max="100" step="10"><span class="unit">%</span></div></div>
           <div class="pr"><div class="l">买入条件<small>哪些方向触发买入</small></div><div class="c">
             <select id="tr-buy"><option value="up">仅判涨</option><option value="up_gap">判涨 且 竞价不极端</option>
               <option value="non_down">判涨或判平</option></select></div></div>
-          <div class="pr"><div class="l">卖出模式<small>持仓如何了结</small></div><div class="c">
-            <select id="tr-sell"><option value="reverse" selected>持有到反向信号（训练池最优）</option>
-              <option value="intraday">当日收盘平仓</option><option value="hold3">最多持有 3 日</option></select></div></div>
-          <div class="pr"><div class="l">竞价过滤阈值<small>gap 绝对值超过则放弃买入</small></div><div class="c">
-            <input type="number" id="tr-gapfilter" value="2.5" min="0" max="10" step="0.1"><span class="unit">%</span></div></div>
-          <div class="pr"><div class="l">ST 涨跌停约束<small>开盘涨停无法买入</small></div><div class="c">
-            <select id="tr-limit"><option value="1">开启（±5%）</option><option value="0">关闭</option></select></div></div>
+          <div class="pr"><div class="l">竞价过滤阈值<small>gap 绝对值超过则放弃买入；10 为不过滤</small></div><div class="c">
+            <input type="number" id="tr-gapfilter" value="10" min="0" max="10" step="0.1"><span class="unit">%</span></div></div>
+          <div class="pr"><div class="l">ST 涨跌停约束<small>开盘涨停无法买入；定稿口径未启用</small></div><div class="c">
+            <select id="tr-limit"><option value="0" selected>关闭（定稿口径）</option><option value="1">开启（±5%）</option></select></div></div>
         </div></div>
         <div class="cg"><div class="h">成本参数 <span>双边计费</span></div><div class="body">
           <div class="pr"><div class="l">佣金<small>买卖各收一次，万分之</small></div><div class="c">
@@ -994,65 +1010,92 @@ function trCurve(curve, bhCurve) {
 }
 function runBacktest(feedback) {
   if (!TRADE_READY) return;
-  var cap = Math.max(1000, trNum('tr-capital', 100000)), pos = Math.min(1, Math.max(0, trNum('tr-pos', 100) / 100));
-  var buyMode = $('tr-buy').value, sellMode = $('tr-sell').value;
-  var gf = trNum('tr-gapfilter', 4.9) / 100, limitOn = $('tr-limit').value === '1';
+  var cap = Math.max(1000, trNum('tr-capital', 100000)), capPos = Math.min(1, Math.max(0, trNum('tr-pos', 100) / 100));
+  var buyMode = $('tr-buy').value;
+  var gf = trNum('tr-gapfilter', 10) / 100, limitOn = $('tr-limit').value === '1';
   var fee = trNum('tr-fee', 2.5) / 10000, tax = trNum('tr-tax', 1) / 1000,
       slip = trNum('tr-slip', 2) / 10000, bigline = trNum('tr-bigline', 2) / 100;
+  var confOn = $('tr-conf-on').value === '1', defn = $('tr-conf-def').value,
+      shape = $('tr-conf-shape').value, lo = Math.min(1, Math.max(0, trNum('tr-conf-lo', 0.25))),
+      gate = Math.max(0, Math.min(4, Math.round(trNum('tr-conf-gate', 0)))),
+      sellShape = $('tr-conf-sell').value;
+  var tab = [], sellFrac = sellShape === 'step' ? [0, 0, .5, 1, 1] : [0, .25, .5, .75, 1];
+  for (var q = 0; q < 5; q++) {
+    var t = q / 4;
+    if (shape === 'quadratic') t = t * t;
+    if (shape === 'toponly') t = t >= 0.75 ? 1 : 0;
+    tab.push(confOn ? (lo + (1 - lo) * t) * capPos : capPos);
+  }
   var best = $('tr-version').value, pred = TRADE.preds[best] || '';
+  var CFG = (TRADE.confidence || {}), LV = (CFG.levels_oos || {})[defn] || [];
   var D = TRADE.dates, R = TRADE.ret, G = TRADE.gap, N = D.length;
   var from = 0, r0 = $('tr-range').value;
   if (r0 === 'near2y') { from = Math.max(0, D.indexOf('2024-12-02')); }
   if (r0 === 'fresh') { from = Math.max(0, D.indexOf('2025-07-01')); }
-  var equity = cap, peak = cap, maxdd = 0, trades = 0, wins = 0, cum = 1, bh = cap;
-  var holding = null, holdDays = 0, curve = [cap], bhCurve = [cap], rows = [];
-  var hit = 0, cnt = 0, bh_big = 0, bh_hit_big = 0, bh_small = 0, bh_hit_small = 0;
+  // 09:25 成交价：CUM[i]=close(T_i)/close(T_0)，px[i]=CUM[i]×(1+gap[i])
+  var px = [], cum0 = 1;
+  for (var k = 0; k < N; k++) {
+    px.push(cum0 * (1 + (G[k] === null ? 0 : G[k])));
+    cum0 *= 1 + (R[k] === null ? 0 : R[k]);
+  }
+  var equity = cap, peak = cap, maxdd = 0, exposure = 0, turns = 0, flat = 0, bh = cap;
+  var curve = [cap], bhCurve = [cap], rows = [], exSum = 0;
+  var hit = 0, cnt = 0, bg_n = 0, bg_hit = 0, sm_n = 0, sm_hit = 0;
   for (var i = from; i < N; i++) {
     var r = R[i], g = G[i], d = Number(pred[i]);
     if (r === null || g === null || !isFinite(r) || !isFinite(g)) { curve.push(equity); bhCurve.push(bh); continue; }
+    // 09:25 前一段价格变动由已有持仓承受
+    if (i > from && isFinite(px[i - 1]) && px[i - 1] > 0) {
+      equity *= 1 + exposure * (px[i] / px[i - 1] - 1);
+    }
     // 三项预测胜率（1% 容错，与专项判分口径一致）
     var h = d === 2 ? (r >= -0.01 ? 1 : 0) : (d === 0 ? (r <= 0.01 ? 1 : 0) : (Math.abs(r) <= 0.005 ? 1 : 0));
     hit += h; cnt++;
-    if (Math.abs(r) > bigline) { bh_big++; bh_hit_big += h; } else { bh_small++; bh_hit_small += h; }
-    var canBuy = buyMode === 'non_down' ? d !== 0 : d === 2;
-    if (buyMode === 'up_gap' && Math.abs(g) > gf / 2) canBuy = false;
-    if (Math.abs(g) >= gf) canBuy = false;
-    if (limitOn && g >= 0.049) canBuy = false;
-    var act = '空仓';
-    if (holding === null && canBuy) {
-      holding = cum * (1 + g); holdDays = 0; trades++;
-      equity *= 1 - pos * (fee + slip);
-      act = '开盘买入';
+    if (Math.abs(r) > bigline) { bg_n++; bg_hit += h; } else { sm_n++; sm_hit += h; }
+    var conf = LV[i] === undefined ? 0 : LV[i], act = '';
+    var target = exposure;
+    if (d === 2 || (buyMode === 'non_down' && d === 1)) {
+      var canBuy = true;
+      if (buyMode === 'up_gap' && Math.abs(g) > gf / 2) canBuy = false;
+      if (Math.abs(g) >= gf) canBuy = false;
+      if (limitOn && g >= 0.049) canBuy = false;
+      target = canBuy && conf >= gate ? tab[conf] : 0;
+      if (target > exposure) act = '加仓至 ' + pct(target, 0);
+      else if (target < exposure) act = '减仓至 ' + pct(target, 0);
+      else act = '维持仓位 ' + pct(target, 0);
+    } else if (d === 0) {
+      var frac = conf >= gate ? (confOn ? sellFrac[conf] : 1) : 0;
+      target = exposure * (1 - frac);
+      act = target < exposure - 1e-9 ? '判跌减仓 → ' + pct(target, 0) : '判跌不动';
+    } else {
+      act = '判平不动';
     }
-    if (holding !== null) {
-      holdDays++;
-      var exit = sellMode === 'intraday' || (sellMode === 'reverse' && d === 0) ||
-        (sellMode === 'hold3' && holdDays >= 3) || i === N - 1;
-      if (exit) {
-        var gross = cum * (1 + r) / holding - 1;
-        equity *= 1 + pos * (gross - fee - tax - slip);
-        if (gross > 0) wins++;
-        holding = null; act += ' → 收盘卖出';
-      } else if (act === '空仓') act = '继续持仓';
+    var delta = target - exposure;
+    if (Math.abs(delta) > 1e-9) {
+      var cost = Math.abs(delta) * (fee + slip) + (delta < 0 ? Math.abs(delta) * tax : 0);
+      equity *= 1 - cost;
+      turns++;
     }
-    cum *= (1 + r); bh *= (1 + r);
+    exposure = target; exSum += exposure;
+    if (exposure < 1e-9) flat++;
+    bh *= 1 + r;
     peak = Math.max(peak, equity); maxdd = Math.max(maxdd, 1 - equity / peak);
     curve.push(equity); bhCurve.push(bh);
-    if (rows.length < 60) rows.push([D[i], DIRS[d], pct(g), pct(r), act,
-      (equity / 10000).toFixed(2) + '万', (bh / cap).toFixed(4)]);
+    if (rows.length < 60) rows.push([D[i], DIRS[d], pct(g), pct(r), '把握 ' + conf + ' 档', act,
+      pct(exposure, 0), (equity / 10000).toFixed(2) + '万', (bh / cap).toFixed(4)]);
   }
   var n = Math.max(1, N - from), total = equity / cap - 1;
   var annual = Math.pow(Math.max(1e-6, equity / cap), 252 / n) - 1;
-  var bhTotal = bh / cap - 1;
+  var bhTotal = bh / cap - 1, avgEx = exSum / Math.max(1, curve.length - 1);
   var stats = [
     ['期末资金', (equity / 10000).toFixed(2) + '万', '初始 ' + (cap / 10000).toFixed(1) + '万', 'hi'],
     ['策略总收益', pct(total), '买入持有 ' + pct(bhTotal), 'hi'],
     ['策略年化', pct(annual), n + ' 个交易日', ''],
     ['最大回撤', pct(maxdd), '峰值回撤口径', 'big'],
-    ['交易胜率', pct(trades ? wins / trades : null), wins + '/' + trades + ' 笔', ''],
+    ['平均仓位', pct(avgEx), '空仓 ' + flat + ' 天 / 调仓 ' + turns + ' 次', ''],
     ['预测总胜率', pct(cnt ? hit / cnt : null), '1% 容错 · n=' + cnt, 'big'],
-    ['预测小波动胜率', pct(bh_small ? bh_hit_small / bh_small : null), 'n=' + bh_small, ''],
-    ['预测大波动胜率', pct(bh_big ? bh_hit_big / bh_big : null), 'n=' + bh_big, ''],
+    ['预测小波动胜率', pct(sm_n ? sm_hit / sm_n : null), 'n=' + sm_n, ''],
+    ['预测大波动胜率', pct(bg_n ? bg_hit / bg_n : null), 'n=' + bg_n, ''],
     ['买入持有收益', pct(bhTotal), '同期不动对照', ''],
     ['空仓对照', '0.00%', '常数跌 / 不交易', '']
   ];
@@ -1060,35 +1103,42 @@ function runBacktest(feedback) {
     return '<div class="st ' + x[3] + '"><div class="lb">' + esc(x[0]) + '</div><div class="vl">' +
       esc(x[1]) + '</div><div class="ex">' + esc(x[2]) + '</div></div>';
   }).join('');
-  $('tr-badge').textContent = best + ' · ' + (r0 === 'all' ? '全部样本外' : r0 === 'near2y' ? '近两年' : '未触碰');
-  $('tr-desc').textContent = '成交：T+1 09:25 集合竞价开盘价建仓，收盘结算 · 仓位 ' + pct(pos, 0) +
-    ' · 佣金 ' + (fee * 10000).toFixed(1) + '‱ ×2 · 印花税 ' + (tax * 1000).toFixed(1) +
-    '‰ ×1 · 滑点 ' + (slip * 10000).toFixed(1) + '‱ ×2 · 卖出模式 ' + sellMode;
-  spTable('tr-detail', ['基准日', '预测方向', '09:25 竞价', '次日涨跌', '动作', '策略净值', '买入持有倍数'], rows);
+  $('tr-badge').textContent = best + ' · ' + (r0 === 'all' ? '全部样本外' : r0 === 'near2y' ? '近两年' : '未触碰') +
+    (confOn ? ' · 按把握调仓' : ' · 固定仓位');
+  $('tr-desc').textContent = '成交：T+1 09:25 集合竞价开盘价调仓 · 把握度 ' + defn +
+    ' · 仓位表 [' + tab.map(function (x) { return x.toFixed(2); }).join(', ') + ']' +
+    ' · 门槛 ' + gate + ' 档 · 佣金 ' + (fee * 10000).toFixed(1) + '‱ ×2 · 印花税 ' +
+    (tax * 1000).toFixed(1) + '‰（减仓）· 滑点 ' + (slip * 10000).toFixed(1) + '‱ ×2';
+  spTable('tr-detail', ['基准日', '预测方向', '09:25 竞价', '次日涨跌', '把握度', '动作', '当日仓位', '策略净值', '买入持有倍数'], rows);
   trCurve(curve, bhCurve);
   $('tr-verdict').innerHTML = [
     ['口径', '预测由 2013-01-08 → 2023-12-29 训练池拟合，只在严格样本外 ' + n +
-      ' 天上回放；成交价用 gap = open(T+1)/close(T)-1，结算价用 close(T+1)/close(T)-1，不含 09:30 后数据'],
-    ['成本与约束', '佣金双边、印花税卖出单边、滑点双边；ST 股 ±5% 涨跌停约束' + (limitOn ? '开启' : '关闭')],
+      ' 天上回放；09:25 按 gap=open(T+1)/close(T)-1 调仓，价格变动按 close 序列结算，不含 09:30 后数据'],
+    ['把握度构造', '5 档，边界只取训练池内 20/40/60/80 分位；依据全部由 09:25 盘前信息构造，' +
+      'ST 股不能融券做空，空仓时判跌不产生交易'],
     ['交易执行层迭代', (function () {
-      var s = TRADE.strategy || {};
-      if (!s.selection) return '尚未导出策略迭代结果';
+      var s = TRADE.confidence || {};
+      if (!s.selection) return '尚未导出把握度策略结果';
       return Number(s.selection.grid_n || 0) + ' 组执行参数在训练池 5 折 walk-forward 上按 ' +
-        'log(终值) − 0.5×最大回撤选优；最优候选逐段门禁 ' +
+        'log(终值) − 0.5×最大回撤选优；定稿候选逐段门禁 ' +
         (s.selection.top_stable === undefined ? '—' : s.selection.top_stable + '/5') +
-        '（未达 5/5 定稿标准），CV 终值 ' + Number(s.train_cv.final).toFixed(4) +
-        '，样本外单次复核终值 ' + Number(s.oos.final).toFixed(4) +
-        '（默认日内 ' + Number(s.oos.default_final).toFixed(4) + '，买入持有 ' +
+        '（五折全稳候选 ' + Number(s.selection.stable_n || 0) + ' 个），CV 终值 ' +
+        Number(s.train_cv.final).toFixed(4) + '，样本外单次复核终值 ' +
+        Number(s.oos.final).toFixed(4) + '（上一轮固定仓位 2.0014，买入持有 ' +
         Number(s.oos.buy_hold + 1).toFixed(4) + '），置换 p=' + Number(s.permute.p).toFixed(4);
     })()],
-    ['如实标注', '策略参数只在训练池上选，样本外只做一次回放；该候选未通过 5/5 严门禁，' +
-      '历史回放置换 p 值不能外推为未来收益，不承诺「确保收益最大化」'],
+    ['逐档规律', (function () {
+      var s = TRADE.confidence || {}, b = s.by_level || [];
+      if (!b.length) return '—';
+      return b.map(function (x) { return x.level + ' 档 n=' + x.n + ' 命中 ' + pct(x.hit_rate); }).join('；');
+    })()],
+    ['如实标注', '仓位参数只在训练池上选，样本外只做一次复核；置换显著不能外推为未来收益，不承诺「确保收益最大化」'],
     ['免责声明', '本页为历史回放与参数测试台，不构成投资建议，不产生前向交易信号']
   ].map(function (x) { return '<div>' + esc(x[0]) + '：' + esc(x[1]) + '</div>'; }).join('');
   if (feedback) {
     $('tr-note').textContent = '✓ ' + new Date().toLocaleTimeString('zh-CN', { hour12: false }) +
       ' 已回测 · 期末 ' + (equity / 10000).toFixed(2) + '万 / 收益 ' + pct(total) +
-      ' / 最大回撤 ' + pct(maxdd);
+      ' / 最大回撤 ' + pct(maxdd) + ' / 平均仓位 ' + pct(avgEx);
     $('tr-run').textContent = '✓ 已回测';
     var c = $('tr-res-card'); c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
     setTimeout(function () { $('tr-run').textContent = '运行回测'; c.classList.remove('flash'); }, 1400);
@@ -1106,8 +1156,10 @@ function boot() {
   });
   $('tr-run').onclick = function () { runBacktest(true); };
   $('tr-reset').onclick = function () {
-    ['tr-capital:100000', 'tr-pos:100', 'tr-buy:up', 'tr-sell:reverse', 'tr-gapfilter:2.5',
-     'tr-limit:1', 'tr-fee:2.5', 'tr-tax:1', 'tr-slip:2', 'tr-bigline:2', 'tr-range:all'].forEach(function (s) {
+    ['tr-capital:100000', 'tr-pos:100', 'tr-buy:up', 'tr-gapfilter:10', 'tr-limit:0',
+     'tr-conf-on:1', 'tr-conf-def:peer_agree', 'tr-conf-shape:linear', 'tr-conf-lo:0.25',
+     'tr-conf-gate:0', 'tr-conf-sell:linear', 'tr-fee:2.5', 'tr-tax:1', 'tr-slip:2',
+     'tr-bigline:2', 'tr-range:all'].forEach(function (s) {
       var q = s.split(':'); $(q[0]).value = q[1];
     });
     $('tr-version').value = 'cmb|ABD';
