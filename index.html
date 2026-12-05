@@ -22,7 +22,12 @@ header .sub{margin-top:6px;font-size:12.5px;opacity:.9}
 header .chips{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
 header .chip{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);
   border-radius:14px;padding:3px 11px;font-size:11.5px}
-.layout{display:grid;grid-template-columns:322px minmax(0,1fr);gap:18px;padding:18px 24px 40px;max-width:1680px;margin:0 auto}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:18px 24px 40px;max-width:1680px;margin:0 auto}
+.tabs{display:flex;gap:8px;padding:0 24px;margin:16px auto 0;max-width:1680px}
+.tab{border:1px solid var(--line);background:#fff;color:var(--sub);border-radius:9px 9px 0 0;
+  padding:9px 18px;font-size:13px;font-weight:600}
+.tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.km-wrap{margin-top:12px}
 aside{position:sticky;top:14px;align-self:start;max-height:calc(100vh - 28px);overflow-y:auto;
   background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
 .aside-h{padding:14px 16px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:2}
@@ -135,26 +140,28 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
   <h1>A 股预测模型版本实验室 · 参数测试台</h1>
   <div class="sub">三只标的 · T+1 09:25 盘前信息 · 全覆盖给方向 · 冻结预测 + 机械判分 · 版本可选用测试</div>
   <div class="chips" id="hdr-chips"></div>
-  <div style="margin-top:10px"><a id="dash-link" href="dashboard.html"
-    style="display:inline-block;color:#fff;background:rgba(255,255,255,.16);
-    border:1px solid rgba(255,255,255,.35);border-radius:7px;padding:5px 13px;
-    font-size:12px;text-decoration:none">打开长期跟踪看板（含 ST加加专项第十七区）→</a></div>
+  <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+    <button id="ver-open" style="background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);
+      color:#fff;border-radius:7px;padding:6px 14px;font-size:12.5px;font-weight:600">
+      可选版本 <span id="vn"></span> · 当前 <b id="ver-cur">—</b> ▾</button>
+    <a id="dash-link" href="dashboard.html"
+      style="display:inline-block;color:#fff;background:rgba(255,255,255,.16);
+      border:1px solid rgba(255,255,255,.35);border-radius:7px;padding:5px 13px;
+      font-size:12px;text-decoration:none">打开长期跟踪看板（含 ST加加专项第十七区）→</a>
+    <span id="ver-summary" style="font-size:11px;opacity:.85"></span>
+  </div>
 </header>
-<div class="km-wrap">
+<div class="tabs" id="tabs">
+  <button class="tab on" data-tab="lab">模型实验室 · 版本与参数测试台</button>
+  <button class="tab" data-tab="trade">ST加加 · 模拟交易台</button>
+</div>
+<div class="km-wrap" id="km-wrap">
   <div class="km-h">重要指标一览 · 当前版本三项胜率 / ST加加专项近两年 / V50 主成绩</div>
   <div class="km-bar" id="key-metrics"></div>
 </div>
 <div class="layout">
-  <aside>
-    <div class="aside-h"><b>可选版本 <span id="vn"></span></b>
-      <div class="note">版本列表收起，点击按钮弹窗选择；每版标注「当时口径总胜率 / 大波动胜率」</div></div>
-    <div style="padding:9px">
-      <button class="ghost" id="ver-open" style="width:100%;text-align:left">
-        当前 <b id="ver-cur" style="color:var(--accent)">—</b> · 点击选择版本 ▾</button>
-      <div class="note" style="margin-top:8px" id="ver-summary"></div>
-    </div>
-  </aside>
   <main>
+   <div id="tab-lab">
     <div class="card" id="sel-card"></div>
 
     <div class="card">
@@ -232,6 +239,67 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
       <div class="scroll"><table id="sp-dims-tbl"></table></div>
       <div class="note" id="sp-verdict"></div>
     </div>
+   </div><!-- /tab-lab -->
+
+   <div id="tab-trade" hidden>
+    <div class="card">
+      <h2>模拟交易台 · 按冻结预测机械买卖 <span class="badge gold">独立标签页</span></h2>
+      <div class="desc">当前标的 ST加加（002650）。预测由训练池拟合、只在严格样本外 706 天回放；
+        每天 09:25 拿到方向后按集合竞价开盘价建仓。默认执行参数来自训练池 5 折 walk-forward
+        最优交易候选（严门禁 3/5，未达定稿标准，仅作可复现探索）。这里是历史回放，不是前向交易信号。</div>
+      <div class="ctrl-groups">
+        <div class="cg"><div class="h">账户与数据 <span>回放设置</span></div><div class="body">
+          <div class="pr"><div class="l">选择股票<small>当前只接入 ST加加单票专项</small></div><div class="c">
+            <select id="tr-ticket"><option value="002650">002650 ST加加</option></select></div></div>
+          <div class="pr"><div class="l">模拟初始资金<small>默认为 10 万元</small></div><div class="c">
+            <input type="number" id="tr-capital" value="100000" min="1000" step="10000"><span class="unit">元</span></div></div>
+          <div class="pr"><div class="l">模型版本<small>专项 11 版冻结预测，V50 为当前定稿</small></div><div class="c">
+            <select id="tr-version"></select></div></div>
+          <div class="pr"><div class="l">回放区间<small>全部严格样本外 / 近两年 / 未触碰</small></div><div class="c">
+            <select id="tr-range"><option value="all">全部样本外 706 天</option>
+              <option value="near2y">近两年 487 天</option><option value="fresh">未触碰 348 天</option></select></div></div>
+        </div></div>
+        <div class="cg"><div class="h">交易参数控件 <span>按预测安排买卖</span></div><div class="body">
+          <div class="pr"><div class="l">仓位比例<small>每次建仓动用的资金比例</small></div><div class="c">
+            <input type="number" id="tr-pos" value="100" min="10" max="100" step="10"><span class="unit">%</span></div></div>
+          <div class="pr"><div class="l">买入条件<small>哪些方向触发买入</small></div><div class="c">
+            <select id="tr-buy"><option value="up">仅判涨</option><option value="up_gap">判涨 且 竞价不极端</option>
+              <option value="non_down">判涨或判平</option></select></div></div>
+          <div class="pr"><div class="l">卖出模式<small>持仓如何了结</small></div><div class="c">
+            <select id="tr-sell"><option value="reverse" selected>持有到反向信号（训练池最优）</option>
+              <option value="intraday">当日收盘平仓</option><option value="hold3">最多持有 3 日</option></select></div></div>
+          <div class="pr"><div class="l">竞价过滤阈值<small>gap 绝对值超过则放弃买入</small></div><div class="c">
+            <input type="number" id="tr-gapfilter" value="2.5" min="0" max="10" step="0.1"><span class="unit">%</span></div></div>
+          <div class="pr"><div class="l">ST 涨跌停约束<small>开盘涨停无法买入</small></div><div class="c">
+            <select id="tr-limit"><option value="1">开启（±5%）</option><option value="0">关闭</option></select></div></div>
+        </div></div>
+        <div class="cg"><div class="h">成本参数 <span>双边计费</span></div><div class="body">
+          <div class="pr"><div class="l">佣金<small>买卖各收一次，万分之</small></div><div class="c">
+            <input type="number" id="tr-fee" value="2.5" min="0" max="30" step="0.5"><span class="unit">‱</span></div></div>
+          <div class="pr"><div class="l">印花税<small>卖出收一次，千分之</small></div><div class="c">
+            <input type="number" id="tr-tax" value="1" min="0" max="10" step="0.1"><span class="unit">‰</span></div></div>
+          <div class="pr"><div class="l">滑点<small>买卖各一次，万分之</small></div><div class="c">
+            <input type="number" id="tr-slip" value="2" min="0" max="30" step="1"><span class="unit">‱</span></div></div>
+          <div class="pr"><div class="l">大波动线<small>仅用于三项胜率统计</small></div><div class="c">
+            <input type="number" id="tr-bigline" value="2" min="0.5" max="10" step="0.5"><span class="unit">%</span></div></div>
+        </div></div>
+      </div>
+      <div class="btnbar"><button class="primary" id="tr-run">运行回测</button>
+        <button class="ghost" id="tr-reset">恢复默认</button>
+        <span class="note" id="tr-note" style="margin:0"></span></div>
+    </div>
+
+    <div class="card" id="tr-res-card">
+      <h2>回测结果 · 收益与三项预测胜率 <span class="badge" id="tr-badge"></span></h2>
+      <div class="desc" id="tr-desc"></div>
+      <div class="grid-stats" id="tr-stats"></div>
+      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">资金曲线（策略 vs 买入持有）</div>
+      <div id="tr-chart" style="border:1px solid var(--line);border-radius:8px;padding:8px;background:#fbfcfe"></div>
+      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">逐日成交明细（前 60 行）</div>
+      <div class="scroll"><table id="tr-detail"></table></div>
+      <div class="note" id="tr-verdict"></div>
+    </div>
+   </div><!-- /tab-trade -->
   </main>
 </div>
 
@@ -250,6 +318,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
 <!-- 分享链接带 sharecode 时，静态资源同源请求也要带上，避免 403 -->
 <script>document.write('<script src="lab-data.js' + (location.search || '') + '"><\/script>');</script>
 <script>document.write('<script src="special-data.js' + (location.search || '') + '"><\/script>');</script>
+<script>document.write('<script src="trade-data.js' + (location.search || '') + '"><\/script>');</script>
 <script>
 /* ============ 基础数据 ============ */
 var D = window.LAB_DATA || {};
@@ -872,11 +941,178 @@ function renderSpecialLab() {
       ' 未到 70%；V50 主成绩 76% 是 120 条随机抽日批次，不能当全量口径']
   ].map(function (x) { return '<div>' + esc(x[0]) + '：' + esc(x[1]) + '</div>'; }).join('');
 }
+/* ============ ST加加模拟交易台（独立标签页） ============ */
+var TRADE = window.LAB_TRADE || {}, TRADE_READY = false;
+function trNum(id, dflt) {
+  var e = $(id), v = e ? parseFloat(e.value) : NaN;
+  return isFinite(v) ? v : dflt;
+}
+function switchTab(name) {
+  $('tab-lab').hidden = name !== 'lab';
+  $('tab-trade').hidden = name !== 'trade';
+  $('km-wrap').hidden = name !== 'lab';
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+    b.classList.toggle('on', b.getAttribute('data-tab') === name);
+  });
+  if (name === 'trade' && TRADE_READY && !$('tr-stats').children.length) runBacktest(false);
+}
+function initTradeTab() {
+  // 坑 AP：trade-data.js 由 document.write 注入，可能晚于 boot；此时只跳过初始化，
+  // 绝不改写 tab-trade 的 DOM，否则后续控件绑定会拿到 null。
+  if (!TRADE.protocol || TRADE_READY) return;
+  $('tr-version').innerHTML = (TRADE.versions || []).map(function (v) {
+    return '<option value="' + esc(v.best) + '"' + (v.best === 'cmb|ABD' ? ' selected' : '') + '>' +
+      esc(v.id) + ' · ' + esc(v.best) + (v.big === null || v.big === undefined ? '' : ' · 大波动 ' + pct(v.big)) +
+      '</option>';
+  }).join('');
+  TRADE_READY = true;
+}
+function trCurve(curve, bhCurve) {
+  var W = 680, H = 220, pad = 34;
+  var all = curve.concat(bhCurve), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+  if (!isFinite(lo) || !isFinite(hi) || hi - lo < 1e-9) { lo -= 1; hi += 1; }
+  var px = function (i, n) { return pad + (W - 2 * pad) * i / Math.max(1, n - 1); };
+  var py = function (v) { return H - pad - (H - 2 * pad) * (v - lo) / (hi - lo); };
+  var line = function (a, color, dash) {
+    var step = Math.max(1, Math.floor(a.length / 680));
+    var pts = [];
+    for (var i = 0; i < a.length; i += step) pts.push(px(i, a.length).toFixed(1) + ',' + py(a[i]).toFixed(1));
+    var last = a.length - 1;
+    pts.push(px(last, a.length).toFixed(1) + ',' + py(a[last]).toFixed(1));
+    return '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + color +
+      '" stroke-width="2"' + (dash ? ' stroke-dasharray="5 4"' : '') + '/>';
+  };
+  var grid = [0, .25, .5, .75, 1].map(function (q) {
+    var v = lo + (hi - lo) * q, y = py(v).toFixed(1);
+    return '<line x1="' + pad + '" y1="' + y + '" x2="' + (W - pad) + '" y2="' + y +
+      '" stroke="var(--line)" stroke-width="1"/><text x="4" y="' + (Number(y) - 3).toFixed(1) +
+      '" font-size="10" fill="var(--sub)">' + (v / 10000).toFixed(1) + '万</text>';
+  }).join('');
+  $('tr-chart').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto">' +
+    grid + line(bhCurve, 'var(--big)', true) + line(curve, 'var(--accent)', false) +
+    '<text x="' + pad + '" y="' + (H - 8) + '" font-size="10" fill="var(--sub)">蓝实线 = 策略净值；橙虚线 = 买入持有</text></svg>';
+}
+function runBacktest(feedback) {
+  if (!TRADE_READY) return;
+  var cap = Math.max(1000, trNum('tr-capital', 100000)), pos = Math.min(1, Math.max(0, trNum('tr-pos', 100) / 100));
+  var buyMode = $('tr-buy').value, sellMode = $('tr-sell').value;
+  var gf = trNum('tr-gapfilter', 4.9) / 100, limitOn = $('tr-limit').value === '1';
+  var fee = trNum('tr-fee', 2.5) / 10000, tax = trNum('tr-tax', 1) / 1000,
+      slip = trNum('tr-slip', 2) / 10000, bigline = trNum('tr-bigline', 2) / 100;
+  var best = $('tr-version').value, pred = TRADE.preds[best] || '';
+  var D = TRADE.dates, R = TRADE.ret, G = TRADE.gap, N = D.length;
+  var from = 0, r0 = $('tr-range').value;
+  if (r0 === 'near2y') { from = Math.max(0, D.indexOf('2024-12-02')); }
+  if (r0 === 'fresh') { from = Math.max(0, D.indexOf('2025-07-01')); }
+  var equity = cap, peak = cap, maxdd = 0, trades = 0, wins = 0, cum = 1, bh = cap;
+  var holding = null, holdDays = 0, curve = [cap], bhCurve = [cap], rows = [];
+  var hit = 0, cnt = 0, bh_big = 0, bh_hit_big = 0, bh_small = 0, bh_hit_small = 0;
+  for (var i = from; i < N; i++) {
+    var r = R[i], g = G[i], d = Number(pred[i]);
+    if (r === null || g === null || !isFinite(r) || !isFinite(g)) { curve.push(equity); bhCurve.push(bh); continue; }
+    // 三项预测胜率（1% 容错，与专项判分口径一致）
+    var h = d === 2 ? (r >= -0.01 ? 1 : 0) : (d === 0 ? (r <= 0.01 ? 1 : 0) : (Math.abs(r) <= 0.005 ? 1 : 0));
+    hit += h; cnt++;
+    if (Math.abs(r) > bigline) { bh_big++; bh_hit_big += h; } else { bh_small++; bh_hit_small += h; }
+    var canBuy = buyMode === 'non_down' ? d !== 0 : d === 2;
+    if (buyMode === 'up_gap' && Math.abs(g) > gf / 2) canBuy = false;
+    if (Math.abs(g) >= gf) canBuy = false;
+    if (limitOn && g >= 0.049) canBuy = false;
+    var act = '空仓';
+    if (holding === null && canBuy) {
+      holding = cum * (1 + g); holdDays = 0; trades++;
+      equity *= 1 - pos * (fee + slip);
+      act = '开盘买入';
+    }
+    if (holding !== null) {
+      holdDays++;
+      var exit = sellMode === 'intraday' || (sellMode === 'reverse' && d === 0) ||
+        (sellMode === 'hold3' && holdDays >= 3) || i === N - 1;
+      if (exit) {
+        var gross = cum * (1 + r) / holding - 1;
+        equity *= 1 + pos * (gross - fee - tax - slip);
+        if (gross > 0) wins++;
+        holding = null; act += ' → 收盘卖出';
+      } else if (act === '空仓') act = '继续持仓';
+    }
+    cum *= (1 + r); bh *= (1 + r);
+    peak = Math.max(peak, equity); maxdd = Math.max(maxdd, 1 - equity / peak);
+    curve.push(equity); bhCurve.push(bh);
+    if (rows.length < 60) rows.push([D[i], DIRS[d], pct(g), pct(r), act,
+      (equity / 10000).toFixed(2) + '万', (bh / cap).toFixed(4)]);
+  }
+  var n = Math.max(1, N - from), total = equity / cap - 1;
+  var annual = Math.pow(Math.max(1e-6, equity / cap), 252 / n) - 1;
+  var bhTotal = bh / cap - 1;
+  var stats = [
+    ['期末资金', (equity / 10000).toFixed(2) + '万', '初始 ' + (cap / 10000).toFixed(1) + '万', 'hi'],
+    ['策略总收益', pct(total), '买入持有 ' + pct(bhTotal), 'hi'],
+    ['策略年化', pct(annual), n + ' 个交易日', ''],
+    ['最大回撤', pct(maxdd), '峰值回撤口径', 'big'],
+    ['交易胜率', pct(trades ? wins / trades : null), wins + '/' + trades + ' 笔', ''],
+    ['预测总胜率', pct(cnt ? hit / cnt : null), '1% 容错 · n=' + cnt, 'big'],
+    ['预测小波动胜率', pct(bh_small ? bh_hit_small / bh_small : null), 'n=' + bh_small, ''],
+    ['预测大波动胜率', pct(bh_big ? bh_hit_big / bh_big : null), 'n=' + bh_big, ''],
+    ['买入持有收益', pct(bhTotal), '同期不动对照', ''],
+    ['空仓对照', '0.00%', '常数跌 / 不交易', '']
+  ];
+  $('tr-stats').innerHTML = stats.map(function (x) {
+    return '<div class="st ' + x[3] + '"><div class="lb">' + esc(x[0]) + '</div><div class="vl">' +
+      esc(x[1]) + '</div><div class="ex">' + esc(x[2]) + '</div></div>';
+  }).join('');
+  $('tr-badge').textContent = best + ' · ' + (r0 === 'all' ? '全部样本外' : r0 === 'near2y' ? '近两年' : '未触碰');
+  $('tr-desc').textContent = '成交：T+1 09:25 集合竞价开盘价建仓，收盘结算 · 仓位 ' + pct(pos, 0) +
+    ' · 佣金 ' + (fee * 10000).toFixed(1) + '‱ ×2 · 印花税 ' + (tax * 1000).toFixed(1) +
+    '‰ ×1 · 滑点 ' + (slip * 10000).toFixed(1) + '‱ ×2 · 卖出模式 ' + sellMode;
+  spTable('tr-detail', ['基准日', '预测方向', '09:25 竞价', '次日涨跌', '动作', '策略净值', '买入持有倍数'], rows);
+  trCurve(curve, bhCurve);
+  $('tr-verdict').innerHTML = [
+    ['口径', '预测由 2013-01-08 → 2023-12-29 训练池拟合，只在严格样本外 ' + n +
+      ' 天上回放；成交价用 gap = open(T+1)/close(T)-1，结算价用 close(T+1)/close(T)-1，不含 09:30 后数据'],
+    ['成本与约束', '佣金双边、印花税卖出单边、滑点双边；ST 股 ±5% 涨跌停约束' + (limitOn ? '开启' : '关闭')],
+    ['交易执行层迭代', (function () {
+      var s = TRADE.strategy || {};
+      if (!s.selection) return '尚未导出策略迭代结果';
+      return Number(s.selection.grid_n || 0) + ' 组执行参数在训练池 5 折 walk-forward 上按 ' +
+        'log(终值) − 0.5×最大回撤选优；最优候选逐段门禁 ' +
+        (s.selection.top_stable === undefined ? '—' : s.selection.top_stable + '/5') +
+        '（未达 5/5 定稿标准），CV 终值 ' + Number(s.train_cv.final).toFixed(4) +
+        '，样本外单次复核终值 ' + Number(s.oos.final).toFixed(4) +
+        '（默认日内 ' + Number(s.oos.default_final).toFixed(4) + '，买入持有 ' +
+        Number(s.oos.buy_hold + 1).toFixed(4) + '），置换 p=' + Number(s.permute.p).toFixed(4);
+    })()],
+    ['如实标注', '策略参数只在训练池上选，样本外只做一次回放；该候选未通过 5/5 严门禁，' +
+      '历史回放置换 p 值不能外推为未来收益，不承诺「确保收益最大化」'],
+    ['免责声明', '本页为历史回放与参数测试台，不构成投资建议，不产生前向交易信号']
+  ].map(function (x) { return '<div>' + esc(x[0]) + '：' + esc(x[1]) + '</div>'; }).join('');
+  if (feedback) {
+    $('tr-note').textContent = '✓ ' + new Date().toLocaleTimeString('zh-CN', { hour12: false }) +
+      ' 已回测 · 期末 ' + (equity / 10000).toFixed(2) + '万 / 收益 ' + pct(total) +
+      ' / 最大回撤 ' + pct(maxdd);
+    $('tr-run').textContent = '✓ 已回测';
+    var c = $('tr-res-card'); c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
+    setTimeout(function () { $('tr-run').textContent = '运行回测'; c.classList.remove('flash'); }, 1400);
+  }
+}
+
 function boot() {
   /* 坑 AO：分享链接带 ?sharecode=，站内跳转也必须带上，否则网关 403 */
   if ($('dash-link')) $('dash-link').href = 'dashboard.html' + (location.search || '');
   renderHeader(); renderVersions(); renderSel(); renderControls(); renderQuery(); renderReg(); renderSpecialLab();
+  initTradeTab();
   applyVersionParams(); integrity(); run();
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+    b.onclick = function () { switchTab(b.getAttribute('data-tab')); };
+  });
+  $('tr-run').onclick = function () { runBacktest(true); };
+  $('tr-reset').onclick = function () {
+    ['tr-capital:100000', 'tr-pos:100', 'tr-buy:up', 'tr-sell:reverse', 'tr-gapfilter:2.5',
+     'tr-limit:1', 'tr-fee:2.5', 'tr-tax:1', 'tr-slip:2', 'tr-bigline:2', 'tr-range:all'].forEach(function (s) {
+      var q = s.split(':'); $(q[0]).value = q[1];
+    });
+    $('tr-version').value = 'cmb|ABD';
+    runBacktest(true);
+  };
   $('run').onclick = function () { run(true); };
   $('ver-open').onclick = openVerModal;
   $('ver-close').onclick = closeVerModal;
@@ -915,7 +1151,10 @@ function boot() {
 /* 版本注册表：先渲染，再异步合并 versions.json 中的新增 / 更新条目 */
 boot();
 /* special-data.js 由 document.write 注入，可能在 boot 之后才加载完成 */
-window.addEventListener('load', function () { if (window.LAB_SPECIAL) renderSpecialLab(); });
+window.addEventListener('load', function () {
+  if (window.LAB_SPECIAL) renderSpecialLab();
+  if (window.LAB_TRADE) { TRADE = window.LAB_TRADE; initTradeTab(); }
+});
 fetch('versions.json' + (location.search || ''), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (reg) {
   (reg.versions || []).forEach(function (nv) {
     var k = -1; VERS.forEach(function (v, i) { if (v.id === nv.id) k = i; });
@@ -927,8 +1166,10 @@ fetch('versions.json' + (location.search || ''), { cache: 'no-store' }).then(fun
   });
   renderVersions(); applyVersionParams(); renderSel(); renderReg(); integrity(); run();
   if (window.LAB_SPECIAL) renderSpecialLab();
+  if (window.LAB_TRADE) { TRADE = window.LAB_TRADE; initTradeTab(); }
 }).catch(function () { /* 单文件部署时无注册表也能跑 */
   if (window.LAB_SPECIAL) renderSpecialLab();
+  if (window.LAB_TRADE) { TRADE = window.LAB_TRADE; initTradeTab(); }
 });
 </script>
 </body>
