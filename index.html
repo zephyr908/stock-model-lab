@@ -1352,8 +1352,14 @@ function renderVault() {
   }
   var FV = TRADE.full_vault;
   if (FV && FV.per_code && FV.per_code[code]) {
-    sets.push('<div class="vs"><span>全跨度数据仓（' + FV.sources.length + ' 源 · 能拉多长拉多长）</span><b>' +
-      FV.per_code[code].rows + ' 行 / ' + Object.keys(FV.per_code[code].source_rows).length + ' 源</b></div>');
+    sets.push('<div class="vs"><span>全跨度数据仓（' + FV.sources.length + ' 个建模维度 · 能拉多长拉多长）</span><b>' +
+      FV.per_code[code].rows + ' 行 / ' + Object.keys(FV.per_code[code].source_rows).length + ' 维</b></div>');
+  }
+  if (FV && FV.sentiment && FV.sentiment.total_records) {
+    var S = FV.sentiment, LC = S.label_counts || {};
+    sets.push('<div class="vs"><span>文本逐条情感判定（正 / 负 / 中立）</span><b>' +
+      S.total_records + ' 条 · 正 ' + (LC['正向'] || 0) + ' / 负 ' + (LC['负向'] || 0) +
+      ' / 中立 ' + (LC['中立'] || 0) + '</b></div>');
   }
   $('vault-sets').innerHTML = sets.join('');
   $('vault-note').textContent = 'A股 T+1：当日买入份额次日才可卖 · 分钟仓已积累 ' +
