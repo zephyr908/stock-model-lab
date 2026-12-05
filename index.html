@@ -463,6 +463,8 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
             <input type="number" id="tr-gapfilter" value="10" min="0" max="10" step="0.1"><span class="unit">%</span></div></div>
           <div class="pr"><div class="l" data-tip="盘前涨停无法买入 · 盘前跌停无法卖出（±5%）">盘前涨跌停约束<small class="tip-only">盘前涨停无法买入 · 盘前跌停无法卖出（±5%）</small></div><div class="c">
             <select id="tr-limit"><option value="1" selected>开启（±5%）</option><option value="0">关闭（旧口径对照）</option></select></div></div>
+          <div class="pr"><div class="l" data-tip="稳定优先：近一年区间高位时压低仓位上限（0.3~1），买卖方向不变">仓位上限（区间位置）<small class="tip-only">稳定优先：近一年区间高位时压低仓位上限（0.3~1），买卖方向不变</small></div><div class="c">
+            <select id="tr-cap"><option value="1" selected>开启 · base_cap7 稳定优先</option><option value="0">关闭（原定稿对照）</option></select></div></div>
           <div class="pr"><div class="l" data-tip="09:25 盘前信息收集完到下单的最少分钟数">盘前操作窗口<small class="tip-only">09:25 盘前信息收集完到下单的最少分钟数</small></div><div class="c">
             <select id="tr-latency"><option value="5" selected>5 分钟 · 09:30 下单</option>
               <option value="10">10 分钟 · 09:35 下单</option><option value="15">15 分钟 · 09:40 下单</option>
@@ -1582,6 +1584,8 @@ function renderStrategyBody(S, C) {
     var frac = q >= S.gate ? (S.confOn ? S.sellFrac[q] : 1) : 0;
     target = cur * (1 - frac);
   }
+  var capj = S.capOn && S.CAPS ? S.CAPS[j] : null;
+  if (capj !== null && capj !== undefined && target > capj + 1e-9) target = capj;
   if (S.limitOn && gp >= 0.049 && target > cur + 1e-9) { target = cur; blockedAct = '涨停无法买入'; }
   if (S.limitOn && gp <= -0.049 && target < cur - 1e-9) { target = cur; blockedAct = '跌停无法卖出'; }
   var delta = target - cur, amt = Math.abs(delta) * eq;
@@ -1591,6 +1595,7 @@ function renderStrategyBody(S, C) {
   var items = [
     ['交易日', sel], ['冻结方向', DIRS[d]], ['把握档', q + ' 档'],
     ['当前仓位', pct(cur, 0)], ['目标仓位', pct(target, 0)],
+    ['仓位上限', (capj !== null && capj !== undefined) ? pct(capj, 0) : '不设'],
     ['建议动作', act, 'hi'], ['股数（100 股/手）', (delta < -1e-9 ? '−' : '') + String(shares) + ' 股'],
     ['09:25 成交价', px ? px.toFixed(2) + ' 元' : '—'],
     ['成交金额', amt.toFixed(0) + ' 元'], ['预估费用', cost.toFixed(2) + ' 元']
@@ -1634,6 +1639,7 @@ function runBacktest(feedback) {
   var latency = Math.max(5, Math.round(trNum('tr-latency', 5)));
   var orderAt = '09:' + ('0' + (25 + latency)).slice(-2);
   var gf = trNum('tr-gapfilter', 10) / 100, limitOn = $('tr-limit').value === '1';
+  var capOn = !!($('tr-cap') && $('tr-cap').value === '1');
   var fee = trNum('tr-fee', 2.5) / 10000, tax = trNum('tr-tax', 1) / 1000,
       slipBase = trNum('tr-slip', 2) / 10000, bigline = trNum('tr-bigline', 2) / 100;
   // 操作窗口越长，09:25 代理价与实际成交价的偏离风险越大：滑点按窗口/5 倍显式计价
@@ -1654,6 +1660,8 @@ function runBacktest(feedback) {
   var CFG = (M.confidence || {}), LV = (CFG.levels_oos || {})[defn] || [];
   if (!tradeFreezeGuard(M, best)) return;
   var D = M.dates || [], R = M.ret || [], G = M.gap || [], N = D.length;
+  var CAPS = M.pos_cap || [];
+  if (!M.pos_cap) capOn = false;
   var P = tradePeriod(M), from = P.from, to = P.to;
   // 09:25 成交价：CUM[i]=close(T_i)/close(T_0)，px[i]=CUM[i]×(1+gap[i])
   var px = [], cum0 = 1;
@@ -1697,6 +1705,11 @@ function runBacktest(feedback) {
       act = target < exposure - 1e-9 ? '判跌减仓 → ' + pct(target, 0) : '判跌不动';
     } else {
       act = '判平不动';
+    }
+    // 仓位上限 base_cap7：只用 T 日及之前收盘算出的区间位置预判，目标仓位不超过当日上限
+    if (capOn && CAPS[i] !== null && CAPS[i] !== undefined && target > CAPS[i] + 1e-9) {
+      target = CAPS[i];
+      act = (target < exposure - 1e-9 ? '区间高位压仓 → ' : target > exposure + 1e-9 ? '加仓至上限 ' : '维持上限 ') + pct(target, 0);
     }
     // 盘前涨跌停可执行性：开盘涨停无法买入（只禁加仓、不清仓），跌停无法卖出（只禁减仓）
     if (limitOn && g >= 0.049 && target > exposure + 1e-9) {
@@ -1770,7 +1783,7 @@ function runBacktest(feedback) {
   }).join('');
   $('tr-badge').textContent = (ST.name || ST.code || '') + ' · ' + (M.short || M.name || '') + ' · ' + best +
     ' · ' + P.label + ' ' + P.start + '→' + P.end +
-    (confOn ? ' · 按把握调仓' : ' · 固定仓位');
+    (confOn ? ' · 按把握调仓' : ' · 固定仓位') + (capOn ? ' · 区间位置仓位上限' : '');
   var mode = $('tr-exec-mode').value;
   var chain = mode === '0900'
     ? '盘前信息 09:00 收集完（T 日盘后 + 隔夜）→ 09:15–09:25 挂集合竞价单 → 09:25 撮合成交 · 成交价 = 开盘价 · 盘前涨停无法买入 / 跌停无法卖出'
@@ -1782,7 +1795,7 @@ function runBacktest(feedback) {
     '（' + P.n + ' 个交易日） · ' + chain + ' · 窗口滑点 ×' +
     (latency / 5).toFixed(1) + ' · 把握度 ' + defn +
     ' · 仓位表 [' + tab.map(function (x) { return x.toFixed(2); }).join(', ') + ']' +
-    ' · 门槛 ' + gate + ' 档 · 佣金 ' + (fee * 10000).toFixed(1) + '‱ ×2 · 印花税 ' +
+    ' · 门槛 ' + gate + ' 档' + (capOn ? ' · 仓位上限 = 0.3 + 0.7 × 近 7 天 7 日预判判涨占比（base_cap7）' : ' · 无仓位上限') + ' · 佣金 ' + (fee * 10000).toFixed(1) + '‱ ×2 · 印花税 ' +
     (tax * 1000).toFixed(1) + '‰（减仓）· 滑点 ' + (slip * 10000).toFixed(1) + '‱ ×2';
   renderTradeDetail(rows, t1Blocked, true, limitBlockUp + limitBlockDn);
   trCurve(curve, bhCurve, P);
@@ -1791,7 +1804,7 @@ function runBacktest(feedback) {
   renderStrategyCard({ M: M, P: P, D: D, G: G, pred: pred, LV: LV, tab: tab,
     sellFrac: sellFrac, confOn: confOn, gate: gate, buyMode: buyMode, gf: gf,
     limitOn: limitOn, fee: fee, tax: tax, slip: slip, equity: equity, exposure: exposure,
-    exBefore: exBefore, eqBefore: eqBefore });
+    exBefore: exBefore, eqBefore: eqBefore, capOn: capOn, CAPS: CAPS });
   if (feedback) {
     $('tr-note').textContent = '✓ ' + new Date().toLocaleTimeString('zh-CN', { hour12: false }) +
       ' 已回测 · ' + P.start + '→' + P.end + ' · 期末 ' + (equity / 10000).toFixed(2) + '万 / 收益 ' + pct(total) +
@@ -1838,6 +1851,7 @@ function boot() {
     $('tr-detail-' + w).onclick = function () { detailGo(w); };
   });
   $('tr-latency').onchange = function () { runBacktest(true); };
+  $('tr-cap').onchange = function () { runBacktest(true); };
   $('tr-exec-mode').onchange = function () {
     var m = activeModel(), v = $('tr-exec-mode').value === '0900' ? 'cutoff_0900' : (m.final || '');
     if ((m.preds || {})[v]) $('tr-version').value = v;
@@ -1857,7 +1871,7 @@ function boot() {
   });
   $('tr-reset').onclick = function () {
     TRADE_QUICK = ''; STRATEGY_DATE = ''; CAL_MONTH = '';
-    ['tr-capital:100000', 'tr-pos:100', 'tr-buy:up', 'tr-gapfilter:10', 'tr-limit:1', 'tr-latency:5',
+    ['tr-capital:100000', 'tr-pos:100', 'tr-buy:up', 'tr-gapfilter:10', 'tr-limit:1', 'tr-cap:1', 'tr-latency:5',
      'tr-exec-mode:0925',
      'tr-conf-on:1', 'tr-conf-def:peer_agree', 'tr-conf-shape:linear', 'tr-conf-lo:0.25',
      'tr-conf-gate:0', 'tr-conf-sell:linear', 'tr-fee:2.5', 'tr-tax:1', 'tr-slip:2',
