@@ -1,0 +1,1737 @@
+{
+ "protocol": "model_lab_versions_v1",
+ "updated_at": "2026-12-05T15:24:28+08:00",
+ "how_to_add_future_version": [
+  "在 versions 数组末尾追加一条；id 唯一（建议 V29、V30…），网页加载后自动出现在可选版本里",
+  "family 选 lut1 / lut2 / abstain 之一即可获得参数重算能力；frozen_only 只回放冻结预测；archive 只作档案",
+  "有 12 轮冻结文件时给 frozen_idx（行号数组）与 frozen_dir（0跌/1平/2涨/3弃权，与 frozen_idx 等长字符串）",
+  "then / common 必须写清三项：总胜率、小波动胜率（|ret|<=2% 子样本）、大波动胜率（|ret|>2% 子样本），各带 n / Wilson / 常数跌子样本基线 / 相对基线增量",
+  "若新增版本有自己的规则族，在 lab-data.js 的 cols 里加特征列、在网页 jsLutPredict() 里加同名实现"
+ ],
+ "versions": [
+  {
+   "id": "V10",
+   "title": "新随机批次 + 多模型族",
+   "family": "frozen_only",
+   "rule": "v10_iteration 定稿",
+   "regime": "strict3",
+   "coverage": "全覆盖·禁止弃权",
+   "seed": 20261205,
+   "reproducible": false,
+   "then": {
+    "n": 360,
+    "hit": 156,
+    "rate": 0.4333,
+    "wilson": [
+     0.3831,
+     0.485
+    ],
+    "baseline": 0.4389,
+    "lift": -0.0056,
+    "smallmove_n": 234,
+    "smallmove_hit": 87,
+    "smallmove_rate": 0.3718,
+    "smallmove_wilson": [
+     0.3124,
+     0.4353
+    ],
+    "smallmove_baseline": 0.4274,
+    "smallmove_lift": -0.0556,
+    "bigmove_n": 126,
+    "bigmove_hit": 69,
+    "bigmove_rate": 0.5476,
+    "bigmove_wilson": [
+     0.4606,
+     0.6318
+    ],
+    "bigmove_baseline": 0.4603,
+    "bigmove_lift": 0.0873,
+    "dist": [
+     253,
+     13,
+     94,
+     0
+    ]
+   },
+   "common": {
+    "n": 360,
+    "hit": 249,
+    "rate": 0.6917,
+    "wilson": [
+     0.6421,
+     0.7371
+    ],
+    "baseline": 0.7111,
+    "lift": -0.0194,
+    "smallmove_n": 234,
+    "smallmove_hit": 180,
+    "smallmove_rate": 0.7692,
+    "smallmove_wilson": [
+     0.7112,
+     0.8186
+    ],
+    "smallmove_baseline": 0.8462,
+    "smallmove_lift": -0.0769,
+    "bigmove_n": 126,
+    "bigmove_hit": 69,
+    "bigmove_rate": 0.5476,
+    "bigmove_wilson": [
+     0.4606,
+     0.6318
+    ],
+    "bigmove_baseline": 0.4603,
+    "bigmove_lift": 0.0873,
+    "dist": [
+     253,
+     13,
+     94,
+     0
+    ]
+   }
+  },
+  {
+   "id": "V11",
+   "title": "单变量强条件下注搜索",
+   "family": "archive",
+   "regime": "strict3",
+   "coverage": "全覆盖·禁止弃权",
+   "reproducible": false,
+   "note": "诊断版：31 个条件下真实标签 0 条过门槛，5 次置换也 0 条；无 12 轮冻结回放"
+  },
+  {
+   "id": "V12",
+   "title": "逐票独立建模 + 逐票权重",
+   "family": "archive",
+   "regime": "strict3",
+   "coverage": "全覆盖·禁止弃权",
+   "reproducible": false,
+   "note": "诊断版：确认窗口逐票 37.22% / 混合 39.44% / 常数基线 42.78%；无 12 轮冻结回放"
+  },
+  {
+   "id": "V13",
+   "title": "正文抽主力 / 融资金额特征",
+   "family": "archive",
+   "regime": "strict3",
+   "coverage": "全覆盖·禁止弃权",
+   "reproducible": false,
+   "note": "诊断版：匹配 156 条，覆盖 9.89%，增量 0.0000；无 12 轮冻结回放"
+  },
+  {
+   "id": "V14",
+   "title": "首次允许 T+1 盘前信息",
+   "family": "archive",
+   "regime": "strict3",
+   "coverage": "全覆盖·禁止弃权",
+   "reproducible": false,
+   "note": "诊断版：盘前特征矩阵构造，与 V15–V17 合并冻结；本版无独立 12 轮冻结"
+  },
+  {
+   "id": "V15",
+   "title": "盘前信息 + 允许弃权（首版）",
+   "family": "abstain",
+   "rule": "gap>=+0.8% 涨 / <=-0.8% 跌，其余弃权",
+   "regime": "strict3",
+   "coverage": "允许弃权",
+   "seed": 20261206,
+   "reproducible": true,
+   "then": {
+    "n": 77,
+    "hit": 45,
+    "rate": 0.5844,
+    "wilson": [
+     0.4729,
+     0.6879
+    ],
+    "baseline": 0.4156,
+    "lift": 0.1688,
+    "smallmove_n": 38,
+    "smallmove_hit": 17,
+    "smallmove_rate": 0.4474,
+    "smallmove_wilson": [
+     0.3015,
+     0.6029
+    ],
+    "smallmove_baseline": 0.3684,
+    "smallmove_lift": 0.0789,
+    "bigmove_n": 39,
+    "bigmove_hit": 28,
+    "bigmove_rate": 0.7179,
+    "bigmove_wilson": [
+     0.5622,
+     0.8346
+    ],
+    "bigmove_baseline": 0.4615,
+    "bigmove_lift": 0.2564,
+    "dist": [
+     34,
+     0,
+     43,
+     0
+    ]
+   },
+   "common": {
+    "n": 77,
+    "hit": 58,
+    "rate": 0.7532,
+    "wilson": [
+     0.6465,
+     0.836
+    ],
+    "baseline": 0.5974,
+    "lift": 0.1558,
+    "smallmove_n": 38,
+    "smallmove_hit": 30,
+    "smallmove_rate": 0.7895,
+    "smallmove_wilson": [
+     0.6365,
+     0.8893
+    ],
+    "smallmove_baseline": 0.7368,
+    "smallmove_lift": 0.0526,
+    "bigmove_n": 39,
+    "bigmove_hit": 28,
+    "bigmove_rate": 0.7179,
+    "bigmove_wilson": [
+     0.5622,
+     0.8346
+    ],
+    "bigmove_baseline": 0.4615,
+    "bigmove_lift": 0.2564,
+    "dist": [
+     34,
+     0,
+     43,
+     0
+    ]
+   },
+   "params": {
+    "gap_bins": 5,
+    "vol_bins": 8,
+    "breadth_bins": 3,
+    "sec_bins": 3,
+    "state_bins": 3,
+    "lut_min_samples": 5,
+    "w_down": 1.0,
+    "w_flat": 1.0,
+    "w_up": 1.0,
+    "gap_up_threshold": 0.008,
+    "gap_down_threshold": -0.008,
+    "gap_x_vol_ext": 0.015
+   }
+  },
+  {
+   "id": "V16",
+   "title": "盘前选参加严训练池校验",
+   "family": "abstain",
+   "rule": "gap>=+1.5% 涨 / <=-1.5% 跌 / gap_x_vol 极端判涨，其余弃权",
+   "regime": "strict3",
+   "coverage": "允许弃权",
+   "seed": 20261207,
+   "reproducible": true,
+   "then": {
+    "n": 26,
+    "hit": 18,
+    "rate": 0.6923,
+    "wilson": [
+     0.5001,
+     0.835
+    ],
+    "baseline": 0.4231,
+    "lift": 0.2692,
+    "smallmove_n": 8,
+    "smallmove_hit": 3,
+    "smallmove_rate": 0.375,
+    "smallmove_wilson": [
+     0.1368,
+     0.6943
+    ],
+    "smallmove_baseline": 0.25,
+    "smallmove_lift": 0.125,
+    "bigmove_n": 18,
+    "bigmove_hit": 15,
+    "bigmove_rate": 0.8333,
+    "bigmove_wilson": [
+     0.6078,
+     0.9416
+    ],
+    "bigmove_baseline": 0.5,
+    "bigmove_lift": 0.3333,
+    "dist": [
+     9,
+     0,
+     17,
+     0
+    ]
+   },
+   "common": {
+    "n": 26,
+    "hit": 21,
+    "rate": 0.8077,
+    "wilson": [
+     0.6212,
+     0.9149
+    ],
+    "baseline": 0.6154,
+    "lift": 0.1923,
+    "smallmove_n": 8,
+    "smallmove_hit": 6,
+    "smallmove_rate": 0.75,
+    "smallmove_wilson": [
+     0.4093,
+     0.9285
+    ],
+    "smallmove_baseline": 0.875,
+    "smallmove_lift": -0.125,
+    "bigmove_n": 18,
+    "bigmove_hit": 15,
+    "bigmove_rate": 0.8333,
+    "bigmove_wilson": [
+     0.6078,
+     0.9416
+    ],
+    "bigmove_baseline": 0.5,
+    "bigmove_lift": 0.3333,
+    "dist": [
+     9,
+     0,
+     17,
+     0
+    ]
+   },
+   "params": {
+    "gap_bins": 5,
+    "vol_bins": 8,
+    "breadth_bins": 3,
+    "sec_bins": 3,
+    "state_bins": 3,
+    "lut_min_samples": 5,
+    "w_down": 1.0,
+    "w_flat": 1.0,
+    "w_up": 1.0,
+    "gap_up_threshold": 0.015,
+    "gap_down_threshold": -0.015,
+    "gap_x_vol_ext": 0.015
+   }
+  },
+  {
+   "id": "V17",
+   "title": "盘前弃权口径定稿",
+   "family": "abstain",
+   "rule": "gap>=+2.0% 涨 / <=-1.2% 跌，其余弃权",
+   "regime": "strict3",
+   "coverage": "允许弃权",
+   "seed": 20261208,
+   "reproducible": true,
+   "then": {
+    "n": 23,
+    "hit": 15,
+    "rate": 0.6522,
+    "wilson": [
+     0.4489,
+     0.8119
+    ],
+    "baseline": 0.6522,
+    "lift": 0.0,
+    "smallmove_n": 8,
+    "smallmove_hit": 3,
+    "smallmove_rate": 0.375,
+    "smallmove_wilson": [
+     0.1368,
+     0.6943
+    ],
+    "smallmove_baseline": 0.375,
+    "smallmove_lift": 0.0,
+    "bigmove_n": 15,
+    "bigmove_hit": 12,
+    "bigmove_rate": 0.8,
+    "bigmove_wilson": [
+     0.5481,
+     0.9295
+    ],
+    "bigmove_baseline": 0.8,
+    "bigmove_lift": 0.0,
+    "dist": [
+     19,
+     0,
+     4,
+     0
+    ]
+   },
+   "common": {
+    "n": 23,
+    "hit": 17,
+    "rate": 0.7391,
+    "wilson": [
+     0.5353,
+     0.8745
+    ],
+    "baseline": 0.7391,
+    "lift": 0.0,
+    "smallmove_n": 8,
+    "smallmove_hit": 5,
+    "smallmove_rate": 0.625,
+    "smallmove_wilson": [
+     0.3057,
+     0.8632
+    ],
+    "smallmove_baseline": 0.625,
+    "smallmove_lift": 0.0,
+    "bigmove_n": 15,
+    "bigmove_hit": 12,
+    "bigmove_rate": 0.8,
+    "bigmove_wilson": [
+     0.5481,
+     0.9295
+    ],
+    "bigmove_baseline": 0.8,
+    "bigmove_lift": 0.0,
+    "dist": [
+     19,
+     0,
+     4,
+     0
+    ]
+   },
+   "params": {
+    "gap_bins": 5,
+    "vol_bins": 8,
+    "breadth_bins": 3,
+    "sec_bins": 3,
+    "state_bins": 3,
+    "lut_min_samples": 5,
+    "w_down": 1.0,
+    "w_flat": 1.0,
+    "w_up": 1.0,
+    "gap_up_threshold": 0.02,
+    "gap_down_threshold": -0.012,
+    "gap_x_vol_ext": 0.015
+   }
+  },
+  {
+   "id": "V18",
+   "title": "全覆盖第一版诊断",
+   "family": "archive",
+   "regime": "strict3",
+   "coverage": "全覆盖·禁止弃权",
+   "reproducible": false,
+   "note": "诊断版：123 维全覆盖对比，与 V19 合并冻结；本版无独立 12 轮冻结"
+  },
+  {
+   "id": "V19",
+   "title": "全覆盖 gap 分档查找表",
+   "family": "lut1",
+   "rule": "gap_lut_5",
+   "regime": "strict3",
+   "coverage": "全覆盖·禁止弃权",
+   "seed": 20261209,
+   "reproducible": true,
+   "then": {
+    "n": 360,
+    "hit": 171,
+    "rate": 0.475,
+    "wilson": [
+     0.424,
+     0.5266
+    ],
+    "baseline": 0.4361,
+    "lift": 0.0389,
+    "smallmove_n": 232,
+    "smallmove_hit": 94,
+    "smallmove_rate": 0.4052,
+    "smallmove_wilson": [
+     0.344,
+     0.4694
+    ],
+    "smallmove_baseline": 0.3922,
+    "smallmove_lift": 0.0129,
+    "bigmove_n": 128,
+    "bigmove_hit": 77,
+    "bigmove_rate": 0.6016,
+    "bigmove_wilson": [
+     0.515,
+     0.6822
+    ],
+    "bigmove_baseline": 0.5156,
+    "bigmove_lift": 0.0859,
+    "dist": [
+     290,
+     0,
+     70,
+     0
+    ]
+   },
+   "common": {
+    "n": 360,
+    "hit": 273,
+    "rate": 0.7583,
+    "wilson": [
+     0.7115,
+     0.7997
+    ],
+    "baseline": 0.7167,
+    "lift": 0.0417,
+    "smallmove_n": 232,
+    "smallmove_hit": 196,
+    "smallmove_rate": 0.8448,
+    "smallmove_wilson": [
+     0.7927,
+     0.8858
+    ],
+    "smallmove_baseline": 0.8276,
+    "smallmove_lift": 0.0172,
+    "bigmove_n": 128,
+    "bigmove_hit": 77,
+    "bigmove_rate": 0.6016,
+    "bigmove_wilson": [
+     0.515,
+     0.6822
+    ],
+    "bigmove_baseline": 0.5156,
+    "bigmove_lift": 0.0859,
+    "dist": [
+     290,
+     0,
+     70,
+     0
+    ]
+   },
+   "params": {
+    "gap_bins": 5,
+    "vol_bins": 8,
+    "breadth_bins": 3,
+    "sec_bins": 3,
+    "state_bins": 3,
+    "lut_min_samples": 5,
+    "w_down": 1.0,
+    "w_flat": 1.0,
+    "w_up": 1.0,
+    "gap_up_threshold": 0.02,
+    "gap_down_threshold": -0.012,
+    "gap_x_vol_ext": 0.015
+   }
+  },
+  {
+   "id": "V20",
+   "title": "09:25 竞价横截面",
+   "family": "lut1",
+   "rule": "sec_lut_5",
+   "regime": "strict3",
+   "coverage": "全覆盖·禁止弃权",
+   "seed": 20261210,
+   "reproducible": true,
+   "then": {
+    "n": 360,
+    "hit": 157,
+    "rate": 0.4361,
+    "wilson": [
+     0.3858,
+     0.4877
+    ],
+    "baseline": 0.4167,
+    "lift": 0.0194,
+    "smallmove_n": 225,
+    "smallmove_hit": 85,
+    "smallmove_rate": 0.3778,
+    "smallmove_wilson": [
+     0.317,
+     0.4427
+    ],
+    "smallmove_baseline": 0.3867,
+    "smallmove_lift": -0.0089,
+    "bigmove_n": 135,
+    "bigmove_hit": 72,
+    "bigmove_rate": 0.5333,
+    "bigmove_wilson": [
+     0.4494,
+     0.6154
+    ],
+    "bigmove_baseline": 0.4667,
+    "bigmove_lift": 0.0667,
+    "dist": [
+     280,
+     0,
+     80,
+     0
+    ]
+   },
+   "common": {
+    "n": 360,
+    "hit": 258,
+    "rate": 0.7167,
+    "wilson": [
+     0.668,
+     0.7607
+    ],
+    "baseline": 0.7,
+    "lift": 0.0167,
+    "smallmove_n": 225,
+    "smallmove_hit": 186,
+    "smallmove_rate": 0.8267,
+    "smallmove_wilson": [
+     0.7718,
+     0.8705
+    ],
+    "smallmove_baseline": 0.84,
+    "smallmove_lift": -0.0133,
+    "bigmove_n": 135,
+    "bigmove_hit": 72,
+    "bigmove_rate": 0.5333,
+    "bigmove_wilson": [
+     0.4494,
+     0.6154
+    ],
+    "bigmove_baseline": 0.4667,
+    "bigmove_lift": 0.0667,
+    "dist": [
+     280,
+     0,
+     80,
+     0
+    ]
+   },
+   "params": {
+    "gap_bins": 5,
+    "vol_bins": 8,
+    "breadth_bins": 3,
+    "sec_bins": 3,
+    "state_bins": 3,
+    "lut_min_samples": 5,
+    "w_down": 1.0,
+    "w_flat": 1.0,
+    "w_up": 1.0,
+    "gap_up_threshold": 0.02,
+    "gap_down_threshold": -0.012,
+    "gap_x_vol_ext": 0.015
+   }
+  },
+  {
+   "id": "V21",
+   "title": "类别先验 / 判断依据权重校准",
+   "family": "frozen_only",
+   "rule": "hgb_auction|up1.4|flat1.0",
+   "regime": "strict3",
+   "coverage": "全覆盖·禁止弃权",
+   "seed": 20261211,
+   "reproducible": false,
+   "then": {
+    "n": 360,
+    "hit": 158,
+    "rate": 0.4389,
+    "wilson": [
+     0.3885,
+     0.4905
+    ],
+    "baseline": 0.4139,
+    "lift": 0.025,
+    "smallmove_n": 239,
+    "smallmove_hit": 87,
+    "smallmove_rate": 0.364,
+    "smallmove_wilson": [
+     0.3056,
+     0.4267
+    ],
+    "smallmove_baseline": 0.364,
+    "smallmove_lift": 0.0,
+    "bigmove_n": 121,
+    "bigmove_hit": 71,
+    "bigmove_rate": 0.5868,
+    "bigmove_wilson": [
+     0.4977,
+     0.6705
+    ],
+    "bigmove_baseline": 0.5124,
+    "bigmove_lift": 0.0744,
+    "dist": [
+     158,
+     36,
+     166,
+     0
+    ]
+   },
+   "common": {
+    "n": 360,
+    "hit": 254,
+    "rate": 0.7056,
+    "wilson": [
+     0.6565,
+     0.7503
+    ],
+    "baseline": 0.7167,
+    "lift": -0.0111,
+    "smallmove_n": 239,
+    "smallmove_hit": 183,
+    "smallmove_rate": 0.7657,
+    "smallmove_wilson": [
+     0.708,
+     0.8149
+    ],
+    "smallmove_baseline": 0.8201,
+    "smallmove_lift": -0.0544,
+    "bigmove_n": 121,
+    "bigmove_hit": 71,
+    "bigmove_rate": 0.5868,
+    "bigmove_wilson": [
+     0.4977,
+     0.6705
+    ],
+    "bigmove_baseline": 0.5124,
+    "bigmove_lift": 0.0744,
+    "dist": [
+     158,
+     36,
+     166,
+     0
+    ]
+   }
+  },
+  {
+   "id": "V22",
+   "title": "gap 分解 + 平类转正",
+   "family": "frozen_only",
+   "rule": "volgap_3x8 + intra 经验分布（含「平」）",
+   "regime": "strict3",
+   "coverage": "全覆盖·禁止弃权",
+   "seed": 20261212,
+   "reproducible": false,
+   "then": {
+    "n": 360,
+    "hit": 170,
+    "rate": 0.4722,
+    "wilson": [
+     0.4212,
+     0.5238
+    ],
+    "baseline": 0.4167,
+    "lift": 0.0556,
+    "smallmove_n": 223,
+    "smallmove_hit": 88,
+    "smallmove_rate": 0.3946,
+    "smallmove_wilson": [
+     0.3328,
+     0.46
+    ],
+    "smallmove_baseline": 0.3767,
+    "smallmove_lift": 0.0179,
+    "bigmove_n": 137,
+    "bigmove_hit": 82,
+    "bigmove_rate": 0.5985,
+    "bigmove_wilson": [
+     0.5149,
+     0.6769
+    ],
+    "bigmove_baseline": 0.4818,
+    "bigmove_lift": 0.1168,
+    "dist": [
+     206,
+     38,
+     116,
+     0
+    ]
+   },
+   "common": {
+    "n": 360,
+    "hit": 256,
+    "rate": 0.7111,
+    "wilson": [
+     0.6623,
+     0.7555
+    ],
+    "baseline": 0.7028,
+    "lift": 0.0083,
+    "smallmove_n": 223,
+    "smallmove_hit": 174,
+    "smallmove_rate": 0.7803,
+    "smallmove_wilson": [
+     0.7214,
+     0.8296
+    ],
+    "smallmove_baseline": 0.8386,
+    "smallmove_lift": -0.0583,
+    "bigmove_n": 137,
+    "bigmove_hit": 82,
+    "bigmove_rate": 0.5985,
+    "bigmove_wilson": [
+     0.5149,
+     0.6769
+    ],
+    "bigmove_baseline": 0.4818,
+    "bigmove_lift": 0.1168,
+    "dist": [
+     206,
+     38,
+     116,
+     0
+    ]
+   },
+   "note": "该版 volgap_3x8 用的是已知 gap 分解 + intra 经验分布、会输出「平」，与 V24 起的二值 LUT 同名但不同实现，故只做冻结回放。"
+  },
+  {
+   "id": "V23",
+   "title": "日级市场状态分层",
+   "family": "frozen_only",
+   "rule": "volgap_3x8 + 日级状态逐级回退",
+   "regime": "strict3",
+   "coverage": "全覆盖·禁止弃权",
+   "seed": 20261213,
+   "reproducible": false,
+   "then": {
+    "n": 360,
+    "hit": 168,
+    "rate": 0.4667,
+    "wilson": [
+     0.4158,
+     0.5183
+    ],
+    "baseline": 0.4222,
+    "lift": 0.0444,
+    "smallmove_n": 226,
+    "smallmove_hit": 89,
+    "smallmove_rate": 0.3938,
+    "smallmove_wilson": [
+     0.3324,
+     0.4588
+    ],
+    "smallmove_baseline": 0.3982,
+    "smallmove_lift": -0.0044,
+    "bigmove_n": 134,
+    "bigmove_hit": 79,
+    "bigmove_rate": 0.5896,
+    "bigmove_wilson": [
+     0.5049,
+     0.6692
+    ],
+    "bigmove_baseline": 0.4627,
+    "bigmove_lift": 0.1269,
+    "dist": [
+     193,
+     40,
+     127,
+     0
+    ]
+   },
+   "common": {
+    "n": 360,
+    "hit": 250,
+    "rate": 0.6944,
+    "wilson": [
+     0.645,
+     0.7398
+    ],
+    "baseline": 0.6972,
+    "lift": -0.0028,
+    "smallmove_n": 226,
+    "smallmove_hit": 171,
+    "smallmove_rate": 0.7566,
+    "smallmove_wilson": [
+     0.6967,
+     0.808
+    ],
+    "smallmove_baseline": 0.8363,
+    "smallmove_lift": -0.0796,
+    "bigmove_n": 134,
+    "bigmove_hit": 79,
+    "bigmove_rate": 0.5896,
+    "bigmove_wilson": [
+     0.5049,
+     0.6692
+    ],
+    "bigmove_baseline": 0.4627,
+    "bigmove_lift": 0.1269,
+    "dist": [
+     193,
+     40,
+     127,
+     0
+    ]
+   },
+   "note": "该版沿用 V22 的 intra 经验分布实现并叠加日级状态，与 V24 起的二值 LUT 同名但不同实现，故只做冻结回放。"
+  },
+  {
+   "id": "V24",
+   "title": "新判分口径 + 36 场景分化",
+   "family": "lut2",
+   "rule": "volgap_3x8",
+   "regime": "relaxed",
+   "coverage": "全覆盖·禁止弃权",
+   "seed": 20261214,
+   "reproducible": true,
+   "then": {
+    "n": 360,
+    "hit": 236,
+    "rate": 0.6556,
+    "wilson": [
+     0.6051,
+     0.7028
+    ],
+    "baseline": 0.6278,
+    "lift": 0.0278,
+    "smallmove_n": 239,
+    "smallmove_hit": 164,
+    "smallmove_rate": 0.6862,
+    "smallmove_wilson": [
+     0.6248,
+     0.7417
+    ],
+    "smallmove_baseline": 0.7113,
+    "smallmove_lift": -0.0251,
+    "bigmove_n": 121,
+    "bigmove_hit": 72,
+    "bigmove_rate": 0.595,
+    "bigmove_wilson": [
+     0.506,
+     0.6783
+    ],
+    "bigmove_baseline": 0.4628,
+    "bigmove_lift": 0.1322,
+    "dist": [
+     205,
+     0,
+     155,
+     0
+    ]
+   },
+   "common": {
+    "n": 360,
+    "hit": 271,
+    "rate": 0.7528,
+    "wilson": [
+     0.7057,
+     0.7945
+    ],
+    "baseline": 0.7083,
+    "lift": 0.0444,
+    "smallmove_n": 239,
+    "smallmove_hit": 199,
+    "smallmove_rate": 0.8326,
+    "smallmove_wilson": [
+     0.7801,
+     0.8746
+    ],
+    "smallmove_baseline": 0.8326,
+    "smallmove_lift": 0.0,
+    "bigmove_n": 121,
+    "bigmove_hit": 72,
+    "bigmove_rate": 0.595,
+    "bigmove_wilson": [
+     0.506,
+     0.6783
+    ],
+    "bigmove_baseline": 0.4628,
+    "bigmove_lift": 0.1322,
+    "dist": [
+     205,
+     0,
+     155,
+     0
+    ]
+   },
+   "params": {
+    "gap_bins": 3,
+    "vol_bins": 8,
+    "breadth_bins": 3,
+    "sec_bins": 3,
+    "state_bins": 3,
+    "lut_min_samples": 5,
+    "w_down": 1.0,
+    "w_flat": 1.0,
+    "w_up": 1.0,
+    "gap_up_threshold": 0.02,
+    "gap_down_threshold": -0.012,
+    "gap_x_vol_ext": 0.015
+   }
+  },
+  {
+   "id": "V25",
+   "title": "场景自适应依据转正",
+   "family": "frozen_only",
+   "rule": "scene_adaptive_sec",
+   "regime": "relaxed",
+   "coverage": "全覆盖·禁止弃权",
+   "seed": 20261215,
+   "reproducible": false,
+   "then": {
+    "n": 360,
+    "hit": 226,
+    "rate": 0.6278,
+    "wilson": [
+     0.5767,
+     0.6761
+    ],
+    "baseline": 0.6139,
+    "lift": 0.0139,
+    "smallmove_n": 250,
+    "smallmove_hit": 161,
+    "smallmove_rate": 0.644,
+    "smallmove_wilson": [
+     0.5829,
+     0.7008
+    ],
+    "smallmove_baseline": 0.68,
+    "smallmove_lift": -0.036,
+    "bigmove_n": 110,
+    "bigmove_hit": 65,
+    "bigmove_rate": 0.5909,
+    "bigmove_wilson": [
+     0.4975,
+     0.6782
+    ],
+    "bigmove_baseline": 0.4636,
+    "bigmove_lift": 0.1273,
+    "dist": [
+     228,
+     0,
+     132,
+     0
+    ]
+   },
+   "common": {
+    "n": 360,
+    "hit": 265,
+    "rate": 0.7361,
+    "wilson": [
+     0.6883,
+     0.779
+    ],
+    "baseline": 0.7139,
+    "lift": 0.0222,
+    "smallmove_n": 250,
+    "smallmove_hit": 200,
+    "smallmove_rate": 0.8,
+    "smallmove_wilson": [
+     0.746,
+     0.8449
+    ],
+    "smallmove_baseline": 0.824,
+    "smallmove_lift": -0.024,
+    "bigmove_n": 110,
+    "bigmove_hit": 65,
+    "bigmove_rate": 0.5909,
+    "bigmove_wilson": [
+     0.4975,
+     0.6782
+    ],
+    "bigmove_baseline": 0.4636,
+    "bigmove_lift": 0.1273,
+    "dist": [
+     228,
+     0,
+     132,
+     0
+    ]
+   }
+  },
+  {
+   "id": "V26",
+   "title": "开盘锚定 / 归一化跳空",
+   "family": "lut2",
+   "rule": "volgap_3x8",
+   "regime": "relaxed",
+   "coverage": "全覆盖·禁止弃权",
+   "seed": 20261216,
+   "reproducible": true,
+   "then": {
+    "n": 360,
+    "hit": 237,
+    "rate": 0.6583,
+    "wilson": [
+     0.6079,
+     0.7054
+    ],
+    "baseline": 0.6528,
+    "lift": 0.0056,
+    "smallmove_n": 236,
+    "smallmove_hit": 156,
+    "smallmove_rate": 0.661,
+    "smallmove_wilson": [
+     0.5985,
+     0.7184
+    ],
+    "smallmove_baseline": 0.7119,
+    "smallmove_lift": -0.0508,
+    "bigmove_n": 124,
+    "bigmove_hit": 81,
+    "bigmove_rate": 0.6532,
+    "bigmove_wilson": [
+     0.566,
+     0.7313
+    ],
+    "bigmove_baseline": 0.5403,
+    "bigmove_lift": 0.1129,
+    "dist": [
+     209,
+     0,
+     151,
+     0
+    ]
+   },
+   "common": {
+    "n": 360,
+    "hit": 269,
+    "rate": 0.7472,
+    "wilson": [
+     0.6999,
+     0.7893
+    ],
+    "baseline": 0.7361,
+    "lift": 0.0111,
+    "smallmove_n": 236,
+    "smallmove_hit": 188,
+    "smallmove_rate": 0.7966,
+    "smallmove_wilson": [
+     0.7407,
+     0.843
+    ],
+    "smallmove_baseline": 0.839,
+    "smallmove_lift": -0.0424,
+    "bigmove_n": 124,
+    "bigmove_hit": 81,
+    "bigmove_rate": 0.6532,
+    "bigmove_wilson": [
+     0.566,
+     0.7313
+    ],
+    "bigmove_baseline": 0.5403,
+    "bigmove_lift": 0.1129,
+    "dist": [
+     209,
+     0,
+     151,
+     0
+    ]
+   },
+   "params": {
+    "gap_bins": 3,
+    "vol_bins": 8,
+    "breadth_bins": 3,
+    "sec_bins": 3,
+    "state_bins": 3,
+    "lut_min_samples": 5,
+    "w_down": 1.0,
+    "w_flat": 1.0,
+    "w_up": 1.0,
+    "gap_up_threshold": 0.02,
+    "gap_down_threshold": -0.012,
+    "gap_x_vol_ext": 0.015
+   }
+  },
+  {
+   "id": "V27",
+   "title": "补齐漏项字段 / ST / 日历",
+   "family": "lut2",
+   "rule": "volgap_3x8",
+   "regime": "relaxed",
+   "coverage": "全覆盖·禁止弃权",
+   "seed": 20261217,
+   "reproducible": true,
+   "then": {
+    "n": 360,
+    "hit": 233,
+    "rate": 0.6472,
+    "wilson": [
+     0.5965,
+     0.6948
+    ],
+    "baseline": 0.6306,
+    "lift": 0.0167,
+    "smallmove_n": 231,
+    "smallmove_hit": 152,
+    "smallmove_rate": 0.658,
+    "smallmove_wilson": [
+     0.5947,
+     0.7162
+    ],
+    "smallmove_baseline": 0.684,
+    "smallmove_lift": -0.026,
+    "bigmove_n": 129,
+    "bigmove_hit": 81,
+    "bigmove_rate": 0.6279,
+    "bigmove_wilson": [
+     0.5419,
+     0.7065
+    ],
+    "bigmove_baseline": 0.5349,
+    "bigmove_lift": 0.093,
+    "dist": [
+     207,
+     0,
+     153,
+     0
+    ]
+   },
+   "common": {
+    "n": 360,
+    "hit": 269,
+    "rate": 0.7472,
+    "wilson": [
+     0.6999,
+     0.7893
+    ],
+    "baseline": 0.7167,
+    "lift": 0.0306,
+    "smallmove_n": 231,
+    "smallmove_hit": 188,
+    "smallmove_rate": 0.8139,
+    "smallmove_wilson": [
+     0.7587,
+     0.8588
+    ],
+    "smallmove_baseline": 0.8182,
+    "smallmove_lift": -0.0043,
+    "bigmove_n": 129,
+    "bigmove_hit": 81,
+    "bigmove_rate": 0.6279,
+    "bigmove_wilson": [
+     0.5419,
+     0.7065
+    ],
+    "bigmove_baseline": 0.5349,
+    "bigmove_lift": 0.093,
+    "dist": [
+     207,
+     0,
+     153,
+     0
+    ]
+   },
+   "params": {
+    "gap_bins": 3,
+    "vol_bins": 8,
+    "breadth_bins": 3,
+    "sec_bins": 3,
+    "state_bins": 3,
+    "lut_min_samples": 5,
+    "w_down": 1.0,
+    "w_flat": 1.0,
+    "w_up": 1.0,
+    "gap_up_threshold": 0.02,
+    "gap_down_threshold": -0.012,
+    "gap_x_vol_ext": 0.015
+   }
+  },
+  {
+   "id": "V28",
+   "title": "1% 容错 + 大波动胜率",
+   "family": "lut2",
+   "rule": "breadthgap_3x5",
+   "regime": "tolerance1",
+   "coverage": "全覆盖·禁止弃权",
+   "seed": 20261218,
+   "reproducible": true,
+   "then": {
+    "n": 360,
+    "hit": 268,
+    "rate": 0.7444,
+    "wilson": [
+     0.697,
+     0.7868
+    ],
+    "baseline": 0.6944,
+    "lift": 0.05,
+    "smallmove_n": 227,
+    "smallmove_hit": 180,
+    "smallmove_rate": 0.793,
+    "smallmove_wilson": [
+     0.7356,
+     0.8406
+    ],
+    "smallmove_baseline": 0.8238,
+    "smallmove_lift": -0.0308,
+    "bigmove_n": 133,
+    "bigmove_hit": 88,
+    "bigmove_rate": 0.6617,
+    "bigmove_wilson": [
+     0.5777,
+     0.7365
+    ],
+    "bigmove_baseline": 0.4737,
+    "bigmove_lift": 0.188,
+    "dist": [
+     191,
+     0,
+     169,
+     0
+    ]
+   },
+   "common": {
+    "n": 360,
+    "hit": 268,
+    "rate": 0.7444,
+    "wilson": [
+     0.697,
+     0.7868
+    ],
+    "baseline": 0.6944,
+    "lift": 0.05,
+    "smallmove_n": 227,
+    "smallmove_hit": 180,
+    "smallmove_rate": 0.793,
+    "smallmove_wilson": [
+     0.7356,
+     0.8406
+    ],
+    "smallmove_baseline": 0.8238,
+    "smallmove_lift": -0.0308,
+    "bigmove_n": 133,
+    "bigmove_hit": 88,
+    "bigmove_rate": 0.6617,
+    "bigmove_wilson": [
+     0.5777,
+     0.7365
+    ],
+    "bigmove_baseline": 0.4737,
+    "bigmove_lift": 0.188,
+    "dist": [
+     191,
+     0,
+     169,
+     0
+    ]
+   },
+   "params": {
+    "gap_bins": 5,
+    "vol_bins": 8,
+    "breadth_bins": 3,
+    "sec_bins": 3,
+    "state_bins": 3,
+    "lut_min_samples": 5,
+    "w_down": 1.0,
+    "w_flat": 1.0,
+    "w_up": 1.0,
+    "gap_up_threshold": 0.02,
+    "gap_down_threshold": -0.012,
+    "gap_x_vol_ext": 0.015
+   }
+  },
+  {
+   "id": "V29",
+   "title": "依据标签定义对齐判分口径",
+   "family": "frozen_only",
+   "rule": "l2_gapxsec_5x3（±1% 尾部方向标签 LUT）",
+   "regime": "tolerance1",
+   "coverage": "全覆盖·禁止弃权",
+   "seed": 20261219,
+   "reproducible": false,
+   "then": {
+    "n": 360,
+    "hit": 267,
+    "rate": 0.7417,
+    "wilson": [
+     0.6941,
+     0.7842
+    ],
+    "baseline": 0.7139,
+    "lift": 0.0278,
+    "smallmove_n": 242,
+    "smallmove_hit": 198,
+    "smallmove_rate": 0.8182,
+    "smallmove_wilson": [
+     0.7647,
+     0.8617
+    ],
+    "smallmove_baseline": 0.8223,
+    "smallmove_lift": -0.0041,
+    "bigmove_n": 118,
+    "bigmove_hit": 69,
+    "bigmove_rate": 0.5847,
+    "bigmove_wilson": [
+     0.4945,
+     0.6696
+    ],
+    "bigmove_baseline": 0.4915,
+    "bigmove_lift": 0.0932,
+    "dist": [
+     236,
+     0,
+     124,
+     0
+    ]
+   },
+   "common": {
+    "n": 360,
+    "hit": 267,
+    "rate": 0.7417,
+    "wilson": [
+     0.6941,
+     0.7842
+    ],
+    "baseline": 0.7139,
+    "lift": 0.0278,
+    "smallmove_n": 242,
+    "smallmove_hit": 198,
+    "smallmove_rate": 0.8182,
+    "smallmove_wilson": [
+     0.7647,
+     0.8617
+    ],
+    "smallmove_baseline": 0.8223,
+    "smallmove_lift": -0.0041,
+    "bigmove_n": 118,
+    "bigmove_hit": 69,
+    "bigmove_rate": 0.5847,
+    "bigmove_wilson": [
+     0.4945,
+     0.6696
+    ],
+    "bigmove_baseline": 0.4915,
+    "bigmove_lift": 0.0932,
+    "dist": [
+     236,
+     0,
+     124,
+     0
+    ]
+   },
+   "note": "把判断依据的标签定义从 ±0.5% 三分类改成 ±1% 尾部方向标签；73 个候选严门禁下 6 个稳定，CV 0.7438 高于 V28 但样本外回落。"
+  },
+  {
+   "id": "V30",
+   "title": "稳定候选 CV 加权多数票",
+   "family": "frozen_only",
+   "rule": "vote_cv（6 个稳定依据按训练池 CV 加权）",
+   "regime": "tolerance1",
+   "coverage": "全覆盖·禁止弃权",
+   "seed": 20261219,
+   "reproducible": false,
+   "then": {
+    "n": 360,
+    "hit": 272,
+    "rate": 0.7556,
+    "wilson": [
+     0.7086,
+     0.7971
+    ],
+    "baseline": 0.7139,
+    "lift": 0.0417,
+    "smallmove_n": 242,
+    "smallmove_hit": 198,
+    "smallmove_rate": 0.8182,
+    "smallmove_wilson": [
+     0.7647,
+     0.8617
+    ],
+    "smallmove_baseline": 0.8223,
+    "smallmove_lift": -0.0041,
+    "bigmove_n": 118,
+    "bigmove_hit": 74,
+    "bigmove_rate": 0.6271,
+    "bigmove_wilson": [
+     0.5372,
+     0.7091
+    ],
+    "bigmove_baseline": 0.4915,
+    "bigmove_lift": 0.1356,
+    "dist": [
+     242,
+     0,
+     118,
+     0
+    ]
+   },
+   "common": {
+    "n": 360,
+    "hit": 272,
+    "rate": 0.7556,
+    "wilson": [
+     0.7086,
+     0.7971
+    ],
+    "baseline": 0.7139,
+    "lift": 0.0417,
+    "smallmove_n": 242,
+    "smallmove_hit": 198,
+    "smallmove_rate": 0.8182,
+    "smallmove_wilson": [
+     0.7647,
+     0.8617
+    ],
+    "smallmove_baseline": 0.8223,
+    "smallmove_lift": -0.0041,
+    "bigmove_n": 118,
+    "bigmove_hit": 74,
+    "bigmove_rate": 0.6271,
+    "bigmove_wilson": [
+     0.5372,
+     0.7091
+    ],
+    "bigmove_baseline": 0.4915,
+    "bigmove_lift": 0.1356,
+    "dist": [
+     242,
+     0,
+     118,
+     0
+    ]
+   },
+   "note": "按 v5 定义只修各层依据权重；与 V29 同一批随机日，可直接同批对照。多数票规则暂未实现浏览器端重算，只做冻结回放。"
+  },
+  {
+   "id": "V31",
+   "title": "庄股行为链依据（首轮）",
+   "family": "lut2",
+   "rule": "ref_breadthgap_3x5（行为链候选均未过门禁）",
+   "regime": "tolerance1",
+   "coverage": "全覆盖·禁止弃权",
+   "seed": 20261220,
+   "reproducible": true,
+   "then": {
+    "n": 360,
+    "hit": 260,
+    "rate": 0.7222,
+    "wilson": [
+     0.6738,
+     0.766
+    ],
+    "baseline": 0.6944,
+    "lift": 0.0278,
+    "smallmove_n": 232,
+    "smallmove_hit": 178,
+    "smallmove_rate": 0.7672,
+    "smallmove_wilson": [
+     0.7088,
+     0.817
+    ],
+    "smallmove_baseline": 0.819,
+    "smallmove_lift": -0.0517,
+    "bigmove_n": 128,
+    "bigmove_hit": 82,
+    "bigmove_rate": 0.6406,
+    "bigmove_wilson": [
+     0.5545,
+     0.7185
+    ],
+    "bigmove_baseline": 0.4688,
+    "bigmove_lift": 0.1719,
+    "dist": [
+     176,
+     0,
+     184,
+     0
+    ]
+   },
+   "common": {
+    "n": 360,
+    "hit": 260,
+    "rate": 0.7222,
+    "wilson": [
+     0.6738,
+     0.766
+    ],
+    "baseline": 0.6944,
+    "lift": 0.0278,
+    "smallmove_n": 232,
+    "smallmove_hit": 178,
+    "smallmove_rate": 0.7672,
+    "smallmove_wilson": [
+     0.7088,
+     0.817
+    ],
+    "smallmove_baseline": 0.819,
+    "smallmove_lift": -0.0517,
+    "bigmove_n": 128,
+    "bigmove_hit": 82,
+    "bigmove_rate": 0.6406,
+    "bigmove_wilson": [
+     0.5545,
+     0.7185
+    ],
+    "bigmove_baseline": 0.4688,
+    "bigmove_lift": 0.1719,
+    "dist": [
+     176,
+     0,
+     184,
+     0
+    ]
+   },
+   "params": {
+    "gap_bins": 5,
+    "vol_bins": 8,
+    "breadth_bins": 3,
+    "sec_bins": 3,
+    "state_bins": 3,
+    "lut_min_samples": 5,
+    "w_down": 1.0,
+    "w_flat": 1.0,
+    "w_up": 1.0,
+    "gap_up_threshold": 0.02,
+    "gap_down_threshold": -0.012,
+    "gap_x_vol_ext": 0.015
+   },
+   "note": "按庄股口径把判断依据改为主力资金/筹码/控盘/消息时序的可解释条件，并试逐票拟合方向、行为链自己加权定方向、gap 只作辅助票；32 个候选严门禁下 8 个稳定，CV 全部等于 V28 参照 0.7370，没有依据增量，定稿仍是 V28 参照。本批为全新随机日，成绩低是批次差异不是模型下降。"
+  },
+  {
+   "id": "V32",
+   "title": "逐票独立建模（技术指标+行为链）",
+   "family": "frozen_only",
+   "rule": "逐票定稿 002650 gap_3 / 002397 const_down / 603027 const_down",
+   "regime": "tolerance1",
+   "coverage": "全覆盖·禁止弃权",
+   "seed": 20261221,
+   "reproducible": false,
+   "then": {
+    "n": 360,
+    "hit": 265,
+    "rate": 0.7361,
+    "wilson": [
+     0.6883,
+     0.779
+    ],
+    "baseline": 0.7194,
+    "lift": 0.0167,
+    "smallmove_n": 241,
+    "smallmove_hit": 200,
+    "smallmove_rate": 0.8299,
+    "smallmove_wilson": [
+     0.7774,
+     0.872
+    ],
+    "smallmove_baseline": 0.8382,
+    "smallmove_lift": -0.0083,
+    "bigmove_n": 119,
+    "bigmove_hit": 65,
+    "bigmove_rate": 0.5462,
+    "bigmove_wilson": [
+     0.4567,
+     0.6328
+    ],
+    "bigmove_baseline": 0.479,
+    "bigmove_lift": 0.0672,
+    "dist": [
+     323,
+     0,
+     37,
+     0
+    ]
+   },
+   "common": {
+    "n": 360,
+    "hit": 265,
+    "rate": 0.7361,
+    "wilson": [
+     0.6883,
+     0.779
+    ],
+    "baseline": 0.7194,
+    "lift": 0.0167,
+    "smallmove_n": 241,
+    "smallmove_hit": 200,
+    "smallmove_rate": 0.8299,
+    "smallmove_wilson": [
+     0.7774,
+     0.872
+    ],
+    "smallmove_baseline": 0.8382,
+    "smallmove_lift": -0.0083,
+    "bigmove_n": 119,
+    "bigmove_hit": 65,
+    "bigmove_rate": 0.5462,
+    "bigmove_wilson": [
+     0.4567,
+     0.6328
+    ],
+    "bigmove_baseline": 0.479,
+    "bigmove_lift": 0.0672,
+    "dist": [
+     323,
+     0,
+     37,
+     0
+    ]
+   },
+   "note": "按 12:44 两个前提：技术指标不作禁区、正常参与逐票候选；三票各自训练池 5 折 CV、各自稳定门禁、各自定稿。逐票规则为混合族，浏览器端不做参数重算，只回放冻结预测。同批 V28 参照 0.7722，本版 0.7361，反而下降。"
+  },
+  {
+   "id": "V33",
+   "title": "酱油同业信息源 + 两票 + 共享结构",
+   "family": "frozen_only",
+   "rule": "const_down（26 候选严门禁下仅基线稳定）",
+   "regime": "tolerance1",
+   "coverage": "全覆盖·禁止弃权",
+   "seed": 20261222,
+   "reproducible": false,
+   "then": {
+    "n": 240,
+    "hit": 177,
+    "rate": 0.7375,
+    "wilson": [
+     0.6784,
+     0.7891
+    ],
+    "baseline": 0.7375,
+    "lift": 0.0,
+    "smallmove_n": 167,
+    "smallmove_hit": 145,
+    "smallmove_rate": 0.8683,
+    "smallmove_wilson": [
+     0.8086,
+     0.9114
+    ],
+    "smallmove_baseline": 0.8683,
+    "smallmove_lift": 0.0,
+    "bigmove_n": 73,
+    "bigmove_hit": 32,
+    "bigmove_rate": 0.4384,
+    "bigmove_wilson": [
+     0.3305,
+     0.5524
+    ],
+    "bigmove_baseline": 0.4384,
+    "bigmove_lift": 0.0,
+    "dist": [
+     240,
+     0,
+     0,
+     0
+    ]
+   },
+   "common": {
+    "n": 240,
+    "hit": 177,
+    "rate": 0.7375,
+    "wilson": [
+     0.6784,
+     0.7891
+    ],
+    "baseline": 0.7375,
+    "lift": 0.0,
+    "smallmove_n": 167,
+    "smallmove_hit": 145,
+    "smallmove_rate": 0.8683,
+    "smallmove_wilson": [
+     0.8086,
+     0.9114
+    ],
+    "smallmove_baseline": 0.8683,
+    "smallmove_lift": 0.0,
+    "bigmove_n": 73,
+    "bigmove_hit": 32,
+    "bigmove_rate": 0.4384,
+    "bigmove_wilson": [
+     0.3305,
+     0.5524
+    ],
+    "bigmove_baseline": 0.4384,
+    "bigmove_lift": 0.0,
+    "dist": [
+     240,
+     0,
+     0,
+     0
+    ]
+   },
+   "note": "梦洁移出预测；603288 海天味业 / 600872 中炬高新作 09:25 同业竞价信息源（10 维覆盖率 1.00），不进胜率分母。共享结构在两票合并 CV 上选，LUT 参数按票拟合。每轮 10 天 × 2 票 = 20 条，12 轮 240 条。同业维 soy_excess AUC 0.6081 最强，但过不了严门禁，定稿退化为常数跌。"
+  }
+ ],
+ "special_track": {
+  "data_file": "special-data.js",
+  "scope": "002650 ST加加单票专项；全周期 3041 个基准日；每天 1 条、全覆盖无弃权；与三票/两票 1395 行回放矩阵不同口径，禁止横向比较",
+  "versions": "V34–V50 共 17 轮，定稿 V50 cmb|ABD",
+  "near2y": {
+   "n": 487,
+   "rate": 0.7495,
+   "smallmove_rate": 0.8033,
+   "bigmove_rate": 0.6593
+  },
+  "why_not_in_versions": "单票全周期口径与实验室三票/两票冻结回放矩阵不同，混进版本表会造成错误横比"
+ }
+}

@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A股预测模型版本实验室 · 参数测试台</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#fff; --ink:#1c232b; --sub:#5c6875; --line:#e3e8ee;
+  --accent:#1f4e79; --accent-soft:#eaf1f8; --up:#c0392b; --down:#1e7d4f;
+  --flat:#7b8794; --big:#b8791b; --warn:#a33a2a; --shadow:0 1px 3px rgba(22,38,56,.06);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent)}
+header{background:linear-gradient(110deg,#183b5b,#2a6491);color:#fff;padding:22px 30px 18px}
+header h1{margin:0;font-size:22px;letter-spacing:.5px;font-weight:650}
+header .sub{margin-top:6px;font-size:12.5px;opacity:.9}
+header .chips{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
+header .chip{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);
+  border-radius:14px;padding:3px 11px;font-size:11.5px}
+.layout{display:grid;grid-template-columns:322px minmax(0,1fr);gap:18px;padding:18px 24px 40px;max-width:1680px;margin:0 auto}
+aside{position:sticky;top:14px;align-self:start;max-height:calc(100vh - 28px);overflow-y:auto;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.aside-h{padding:14px 16px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:2}
+.aside-h b{font-size:14px}
+.aside-h .note{font-size:11.5px;color:var(--sub);margin-top:3px}
+.vlist{padding:8px}
+.v{border:1px solid var(--line);border-radius:9px;padding:10px 11px;margin-bottom:7px;cursor:pointer;
+  transition:.15s;background:#fff}
+.v:hover{border-color:#9fb9d2;background:#fbfdff}
+.v.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.v .r1{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.v .id{font-weight:700;font-size:13px;color:var(--accent)}
+.v .title{font-size:11.5px;color:var(--sub);margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v .nums{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:8px;font-size:11px;color:var(--sub)}
+.v .nums b{font-size:13px;color:var(--ink);display:block;line-height:1.3}
+.v .bar{height:4px;background:#e9edf2;border-radius:3px;margin-top:6px;overflow:hidden}
+.v .bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.v .bar i.bg{background:var(--big)}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.tag{font-size:10px;padding:1px 6px;border-radius:4px;background:#f0f3f6;color:var(--sub);border:1px solid var(--line)}
+.tag.ok{background:#e8f4ee;color:#1e7d4f;border-color:#cfe7da}
+.tag.no{background:#f6f0e8;color:#9a6a20;border-color:#ecdfcb}
+main{min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);
+  padding:16px 18px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 4px;font-weight:650}
+.card .desc{font-size:12px;color:var(--sub);margin-bottom:12px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-bottom:10px}
+.kv div{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:11.5px;color:var(--sub)}
+.kv b{display:block;color:var(--ink);font-size:13px;font-weight:600;margin-top:1px;word-break:break-all}
+.grid-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.st{background:#f8fafc;border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+.st .lb{font-size:11px;color:var(--sub)}
+.st .vl{font-size:21px;font-weight:700;letter-spacing:-.4px;margin-top:2px}
+.st .ex{font-size:10.5px;color:var(--sub);margin-top:2px}
+.st.hi{background:#eef5fb;border-color:#c9ddef}
+.st.big{background:#fdf6ea;border-color:#ecd9b6}
+.pos{color:var(--up)} .neg{color:var(--down)} .neutral{color:var(--flat)}
+.ctrl-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px}
+.cg{border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.cg>.h{background:#f3f6f9;padding:8px 11px;font-size:12.5px;font-weight:650;border-bottom:1px solid var(--line);
+  display:flex;justify-content:space-between;cursor:pointer}
+.cg>.h span{color:var(--sub);font-weight:400;font-size:11px}
+.cg .body{padding:8px 11px 10px}
+.cg.collapsed .body{display:none}
+.pr{display:grid;grid-template-columns:1fr 108px;gap:8px;align-items:center;padding:5px 0;border-bottom:1px dashed #eef1f4}
+.pr:last-child{border-bottom:0}
+.pr .l{font-size:11.8px;line-height:1.35}
+.pr .l small{display:block;color:var(--sub);font-size:10px;line-height:1.35}
+.pr .c{display:flex;align-items:center;gap:5px}
+.pr input[type=number],.pr select{width:100%;border:1px solid var(--line);border-radius:6px;
+  padding:4px 5px;font-size:11.5px;background:#fff;color:var(--ink)}
+.pr input[type=range]{width:100%;accent-color:var(--accent)}
+.pr .unit{font-size:10.5px;color:var(--sub);white-space:nowrap}
+.btnbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;
+  padding:7px 14px;font-size:12.5px;cursor:pointer}
+button:hover{border-color:#9fb9d2}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+button.primary:hover{background:#183f63}
+button.ghost{background:#f6f8fa}
+label.ck{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--sub);cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:11.8px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{background:#f5f8fb;color:var(--sub);font-weight:600;position:sticky;top:0}
+th:first-child,td:first-child{text-align:left}
+tbody tr:hover{background:#fafcfe}
+.scroll{overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:8px}
+.mini{height:6px;background:#eef1f4;border-radius:3px;min-width:52px;display:inline-block;vertical-align:middle;overflow:hidden}
+.mini i{display:block;height:100%;background:var(--accent)}
+.mini i.bg{background:var(--big)}
+.note{font-size:11.5px;color:var(--sub);margin-top:9px;line-height:1.6}
+.warn{background:#fdf3f0;border:1px solid #f0d3c9;color:var(--warn);border-radius:8px;padding:9px 12px;font-size:12px;margin:10px 0}
+.badge{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:4px;background:var(--accent-soft);
+  color:var(--accent);border:1px solid #cfe0ef;margin-left:6px}
+.badge.red{background:#fbecea;color:var(--up);border-color:#f0d0cb}
+.badge.green{background:#e9f5ee;color:var(--down);border-color:#cfe7da}
+.badge.gold{background:#fdf4e5;color:#96661a;border-color:#eddcba}
+code{background:#f1f4f7;padding:1px 5px;border-radius:4px;font-size:11px}
+textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8px;padding:9px;
+  font:11.5px/1.5 Consolas,Monaco,monospace;resize:vertical}
+.disclaimer{font-size:11.5px;color:var(--sub);line-height:1.7;padding:14px 24px 30px;text-align:center;max-width:1200px;margin:0 auto}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}aside{position:static;max-height:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>A 股预测模型版本实验室 · 参数测试台</h1>
+  <div class="sub">三只标的 · T+1 09:25 盘前信息 · 全覆盖给方向 · 冻结预测 + 机械判分 · 版本可选用测试</div>
+  <div class="chips" id="hdr-chips"></div>
+  <div style="margin-top:10px"><a id="dash-link" href="dashboard.html"
+    style="display:inline-block;color:#fff;background:rgba(255,255,255,.16);
+    border:1px solid rgba(255,255,255,.35);border-radius:7px;padding:5px 13px;
+    font-size:12px;text-decoration:none">打开长期跟踪看板（含 ST加加专项第十七区）→</a></div>
+</header>
+<div class="layout">
+  <aside>
+    <div class="aside-h"><b>可选版本 <span id="vn"></span></b>
+      <div class="note">每版标注「当时口径总胜率 / 大波动胜率」，点击切换</div></div>
+    <div class="vlist" id="vlist"></div>
+  </aside>
+  <main>
+    <div class="card" id="sel-card"></div>
+
+    <div class="card">
+      <h2>参数控件</h2>
+      <div class="desc">覆盖判分口径、模型与规则、测试集三类中全部可调参数。改动后点「运行测试」重算；带「模型」标记的参数只对可复现规则族生效。</div>
+      <div class="ctrl-groups" id="ctrl-groups"></div>
+      <div class="btnbar">
+        <button class="primary" id="run">运行测试</button>
+        <button class="ghost" id="reset">恢复默认</button>
+        <label class="ck"><input type="checkbox" id="recompute" checked> 用参数实时重算模型预测</label>
+        <label class="ck"><input type="checkbox" class="tk" value="0" checked>002650</label>
+        <label class="ck"><input type="checkbox" class="tk" value="1" checked>002397</label>
+        <label class="ck"><input type="checkbox" class="tk" value="2" checked>603027</label>
+      </div>
+      <div class="note" id="integ"></div>
+    </div>
+
+    <div class="card">
+      <h2>测试结果 · 总 / 小波动 / 大波动三项胜率 <span class="badge" id="res-badge"></span></h2>
+      <div class="desc" id="res-desc"></div>
+      <div id="res-warn"></div>
+      <div class="grid-stats" id="res-stats"></div>
+      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">分组明细（按轮 / 按票 / 按跳空分档 / 大波动）</div>
+      <div class="scroll"><table id="detail-tbl"></table></div>
+    </div>
+
+    <div class="card">
+      <h2>全部版本横向对照 · 总胜率 / 小波动胜率 / 大波动胜率</h2>
+      <div class="desc">每版都明确标注三项：总胜率、小波动胜率（|ret| ≤ 大波动线）、大波动胜率（|ret| &gt; 大波动线），两者互补且各带子样本数。当时口径成绩使用各版自己的 12 轮冻结批次与判分口径；统一口径回放统一为 1% 容错，方便跨版本比较。各版随机日批次不同，绝对值不可直接当能力排序。</div>
+      <div class="scroll"><table id="ver-tbl"></table></div>
+      <div class="note">大波动胜率同样必须减掉子样本常数基线；口径放宽抬高的是基线，不是预测能力。</div>
+    </div>
+
+    <div class="card">
+      <h2>单条预测查询</h2>
+      <div class="desc">选一个历史回放日与标的，查看当前版本 + 当前参数给出的方向、依据分档与实际次日涨跌幅。</div>
+      <div class="btnbar" style="margin:0 0 10px">
+        <select id="q-date" style="border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-size:12.5px"></select>
+        <select id="q-ticket" style="border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-size:12.5px">
+          <option value="0">002650 ST加加</option><option value="1">002397 梦洁股份</option><option value="2">603027 千禾味业</option>
+        </select>
+        <button id="q-run">查询</button>
+      </div>
+      <div id="q-out"></div>
+    </div>
+
+    <div class="card">
+      <h2>未来版本登记 <span class="badge gold">可扩展</span></h2>
+      <div class="desc">版本注册表在同目录 <code>versions.json</code>，网页加载时自动合并；追加一条 <code>versions[]</code> 即出现在左侧可选版本里，无需改本页代码。也可以在这里粘贴一条版本 JSON 临时加入（仅本次会话）。</div>
+      <div class="kv" id="reg-kv"></div>
+      <textarea id="reg-json" placeholder='{"id":"V29","title":"新版本","family":"lut2","regime":"tolerance1","rule":"breadthgap_3x5","cfg":{"c1":"gap","c2":"breadth","n1":5,"n2":3,"bins_param":"breadth_bins"},"then":{"rate":0.0,"bigmove_rate":0.0},"common":{"rate":0.0,"bigmove_rate":0.0}}'></textarea>
+      <div class="btnbar">
+        <button id="reg-add">登记到可选版本</button>
+        <button class="ghost" id="reg-tpl">填入模板</button>
+        <span class="note" id="reg-msg" style="margin:0"></span>
+      </div>
+      <div class="note">可复现规则族：<code>lut1</code>（单维多数类查表）/ <code>lut2</code>（二维查表）/ <code>abstain</code>（跳空阈值弃权）。<code>frozen_only</code> 只回放冻结预测，<code>archive</code> 为档案版。新版本若带 12 轮冻结文件，给 <code>frozen_idx</code>（行号数组）与 <code>frozen_dir</code>（0跌/1平/2涨/3弃权等长字符串）即可完整回放。</div>
+    </div>
+
+    <div class="card" id="sp-card">
+      <h2>ST加加单票专项 · V34 → V50 与近两年全量验证 <span class="badge gold">独立口径</span></h2>
+      <div class="desc" id="sp-scope"></div>
+      <div class="warn">该区为单票全周期口径（每天 1 条、3041 个基准日），与上方三票 / 两票 1395 行回放矩阵、24 版版本表不同口径，禁止横向比较；V34–V50 不注册进版本表。</div>
+      <div class="grid-stats" id="sp-stats"></div>
+      <div class="kv" id="sp-kv"></div>
+      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">近两年 487 条：总 / 小波动 / 大波动三项胜率（先冻结后判分）</div>
+      <div class="scroll"><table id="sp-three-tbl"></table></div>
+      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">V50 主成绩与三个独立样本外口径复核</div>
+      <div class="scroll"><table id="sp-recheck-tbl"></table></div>
+      <div class="note" id="sp-recheck-note"></div>
+      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">专项 17 轮迭代轨迹</div>
+      <div class="scroll"><table id="sp-trace-tbl"></table></div>
+      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">两条路新信息源：大波动子样本判别力（AUC）</div>
+      <div class="scroll"><table id="sp-dims-tbl"></table></div>
+      <div class="note" id="sp-verdict"></div>
+    </div>
+  </main>
+</div>
+<div class="disclaimer" id="disc"></div>
+
+<!-- 分享链接带 sharecode 时，静态资源同源请求也要带上，避免 403 -->
+<script>document.write('<script src="lab-data.js' + (location.search || '') + '"><\/script>');</script>
+<script>document.write('<script src="special-data.js' + (location.search || '') + '"><\/script>');</script>
+<script>
+/* ============ 基础数据 ============ */
+var D = window.LAB_DATA || {};
+var COL = {}; (D.meta ? D.meta.cols : []).forEach(function (c, i) { COL[c] = i + 3; });
+var VERS = (D.versions || []).slice();
+var DEFAULTS = D.defaults || {};
+var P = Object.assign({}, DEFAULTS);
+var SEL = 'V28', RECOMPUTE = true;
+var DIRS = ['跌', '平', '涨', '弃权'];
+var CLS = ['neg', 'neutral', 'pos', 'neutral'];
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) { return String(s === undefined || s === null ? '' : s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function pct(v, n) { return (v === null || v === undefined || !isFinite(v)) ? '—'
+  : (v * 100).toFixed(n === undefined ? 2 : n) + '%'; }
+function r4(v) { return (v === null || v === undefined || !isFinite(v)) ? '—' : Number(v).toFixed(4); }
+function sgn(v) { return (v === null || v === undefined) ? '—' : (v >= 0 ? '+' : '') + r4(v); }
+function val(i, c) { var q = D.rows[i][COL[c]]; return q === null ? NaN : q; }
+function retOf(i) { return val(i, 'ret'); }
+function byKey(k) { var p = k.split('|'); var d = p[1], c = ['002650','002397','603027'].indexOf(p[0]);
+  for (var i = 0; i < D.rows.length; i++) if (D.rows[i][0] === d && D.rows[i][1] === c) return i;
+  return -1; }
+
+/* ============ 统计 ============ */
+function wilson(k, n) {
+  if (!n) return [0, 0];
+  var z = 1.96, p = k / n, d = 1 + z * z / n;
+  var c = (p + z * z / (2 * n)) / d;
+  var h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+  return [Math.max(0, c - h), Math.min(1, c + h)];
+}
+function lutLabel(r, p) {
+  var f = p.flat_threshold;
+  return r > f ? 2 : (r < -f ? 0 : 1);
+}
+function labelOf(r, p) {
+  var u = p.up_threshold === undefined ? p.flat_threshold : p.up_threshold;
+  var dn = p.down_threshold === undefined ? -p.flat_threshold : p.down_threshold;
+  return r > u ? 2 : (r < dn ? 0 : 1);
+}
+function hitOf(pd, r, p) {
+  if (pd === 3) {
+    if (p.abstain_policy === 'exclude') return null;
+    if (p.abstain_policy === 'correct') return 1;
+    return 0;
+  }
+  var y = labelOf(r, p), g = p.regime;
+  if (g === 'strict3') return pd === y ? 1 : 0;
+  if (g === 'relaxed') return pd === 0 ? (y !== 2 ? 1 : 0) : (pd === 2 ? (y !== 0 ? 1 : 0) : (y === 1 ? 1 : 0));
+  if (pd === 2) return r >= -p.tol_up ? 1 : 0;
+  if (pd === 0) return r <= p.tol_down ? 1 : 0;
+  return Math.abs(r) <= p.flat_hit ? 1 : 0;
+}
+function stats(dirs, idx, p) {
+  var base = Number(p.baseline_dir || 0), big = p.bigmove_threshold;
+  var rows = [], n = 0, hit = 0, bn = 0, bh = 0, bas = 0, bbas = 0;
+  var sn = 0, sh = 0, sbas = 0, dist = [0,0,0,0];
+  for (var j = 0; j < idx.length; j++) {
+    var i = idx[j], pd = dirs[j], r = retOf(i);
+    var h = hitOf(pd, r, p), hb = hitOf(base, r, p);
+    if (h === null || hb === null) continue;
+    var b = Math.abs(r) > big;
+    n++; hit += h; bas += hb;
+    if (b) { bn++; bh += h; bbas += hb; }
+    else { sn++; sh += h; sbas += hb; }
+    if (pd >= 0 && pd <= 3) dist[pd]++;
+    rows.push({ i: i, pd: pd, r: r, h: h, b: b });
+  }
+  var s = {
+    n: n, hit: hit, rate: n ? hit / n : null, wilson: wilson(hit, n),
+    baseline: n ? bas / n : null, lift: n ? hit / n - bas / n : null,
+    small_n: sn, small_hit: sh, small_rate: sn ? sh / sn : null, small_wilson: wilson(sh, sn),
+    small_baseline: sn ? sbas / sn : null, small_lift: sn ? sh / sn - sbas / sn : null,
+    big_n: bn, big_hit: bh, big_rate: bn ? bh / bn : null, big_wilson: wilson(bh, bn),
+    big_baseline: bn ? bbas / bn : null, big_lift: bn ? bh / bn - bbas / bn : null,
+    dist: dist, rows: rows
+  };
+  s.reverse_error = n ? 1 - s.rate : null;
+  return s;
+}
+
+/* ============ 与导出脚本同构的规则族复现 ============ */
+function qedges(xs, nb) {
+  var v = xs.filter(function (q) { return isFinite(q); }).sort(function (a, b) { return a - b; });
+  if (!v.length) return [];
+  var e = [];
+  for (var i = 1; i < nb; i++) {
+    var q = i / nb, pos = q * (v.length - 1), lo = Math.floor(pos), hi = Math.ceil(pos);
+    e.push(v[lo] + (v[hi] - v[lo]) * (pos - lo));
+  }
+  return e;
+}
+/* 与 numpy np.digitize(x, bins, right=True) 对齐：返回「严格小于 x」的边数。
+   right=True 对应 searchsorted(side='left')，用的是 < 而不是 <=；
+   分位边界可能重复（例如 gap 大量为 0），这一处差一个等号就会整片改判。 */
+function dgtz(x, e) {
+  if (!isFinite(x)) return e.length;
+  var c = 0;
+  for (var j = 0; j < e.length; j++) if (e[j] < x) c++; else break;
+  return c;
+}
+function bincount(arr) {
+  var c = [0,0,0];
+  arr.forEach(function (q) { if (q >= 0 && q <= 2) c[q]++; });
+  return c;
+}
+function argmaxDir(c, w, binary) {
+  if (binary) return c[0] * w[0] >= c[2] * w[2] ? 0 : 2;
+  var a = [c[0]*w[0], c[1]*w[1], c[2]*w[2]];
+  return a[0] >= a[1] && a[0] >= a[2] ? 0 : (a[1] >= a[2] ? 1 : 2);
+}
+function jsPredict(v, p, idx) {
+  var cfg = v.cfg || {}, fam = v.family;
+  var c1n = cfg.c1 || 'gap', c2n = cfg.c2 || 'vs';
+  var x1 = D.rows.map(function (r, i) { return val(i, c1n); });
+  var x2 = fam === 'lut2' ? D.rows.map(function (r, i) { return val(i, c2n); }) : null;
+  var nb1 = Math.max(2, Math.round(p.gap_bins));
+  var nb2 = Math.max(2, Math.round(cfg.bins_param ? p[cfg.bins_param] : 3));
+  var mins = Math.max(1, Math.round(p.lut_min_samples));
+  var w = [Number(p.w_down), Number(p.w_flat), Number(p.w_up)];
+  var three = !!cfg.three;
+  var fit = D.fit;
+  var Y = D.rows.map(function (r, i) { return lutLabel(retOf(i), p); });
+  var fitY = fit.map(function (i) { return Y[i]; });
+  var glob = argmaxDir(bincount(fitY), w, !three);
+  var e1 = qedges(fit.map(function (i) { return x1[i]; }), nb1);
+  var b1 = x1.map(function (q) { return dgtz(q, e1); });
+  var out = {};
+  if (fam === 'abstain') {
+    var up = Number(p.gap_up_threshold), dn = Number(p.gap_down_threshold);
+    var gxv = cfg.gxv, xt = Number(p.gap_x_vol_ext);
+    idx.forEach(function (i) {
+      var g = val(i, 'gap');
+      if (g >= up) out[i] = 2;
+      else if (g <= dn) out[i] = 0;
+      else if (gxv !== undefined && gxv !== null && xt > 0 && val(i, 'gxv') >= xt) out[i] = 2;
+      else out[i] = 3;
+    });
+    return idx.map(function (i) { return out[i]; });
+  }
+  if (fam === 'lut1') {
+    var lut = {};
+    for (var a = 0; a <= e1.length; a++) {
+      var sub = fit.filter(function (i) { return b1[i] === a; });
+      if (sub.length >= mins) lut[a] = argmaxDir(bincount(sub.map(function (i) { return Y[i]; })), w, !three);
+    }
+    return idx.map(function (i) { return lut[b1[i]] === undefined ? glob : lut[b1[i]]; });
+  }
+  if (fam === 'lut2') {
+    var e2 = qedges(fit.map(function (i) { return x2[i]; }), nb2);
+    var b2 = x2.map(function (q) { return dgtz(q, e2); });
+    var g1 = {}, lut2 = {};
+    for (var a2 = 0; a2 <= e1.length; a2++) {
+      var s1 = fit.filter(function (i) { return b1[i] === a2; });
+      if (s1.length >= mins) g1[a2] = argmaxDir(bincount(s1.map(function (i) { return Y[i]; })), w, !three);
+    }
+    for (var aa = 0; aa <= e1.length; aa++) for (var bb = 0; bb <= e2.length; bb++) {
+      var s2 = fit.filter(function (i) { return b1[i] === aa && b2[i] === bb; });
+      if (s2.length >= mins) lut2[aa + '|' + bb] = argmaxDir(bincount(s2.map(function (i) { return Y[i]; })), w, !three);
+      else if (cfg.c1_fallback !== false) lut2[aa + '|' + bb] = g1[aa] === undefined ? glob : g1[aa];
+      else lut2[aa + '|' + bb] = glob;
+    }
+    return idx.map(function (i) {
+      var q = lut2[b1[i] + '|' + b2[i]];
+      return q === undefined ? glob : q;
+    });
+  }
+  return idx.map(function () { return glob; });
+}
+
+/* ============ 预测与样本 ============ */
+function getDirs(v, p, idx) {
+  if (RECOMPUTE && v.reproducible) return jsPredict(v, p, idx);
+  if (v.pred_full) return idx.map(function (i) { return Number(v.pred_full[i]); });
+  if (v.frozen_dir) {
+    var m = {};
+    v.frozen_idx.forEach(function (i, j) { m[i] = Number(v.frozen_dir[j]); });
+    return idx.map(function (i) { return m[i] === undefined ? 3 : m[i]; });
+  }
+  return idx.map(function () { return 3; });
+}
+function tickets() {
+  return Array.prototype.slice.call(document.querySelectorAll('.tk:checked')).map(function (x) { return Number(x.value); });
+}
+function mulberry(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+  var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function resolveIdx(v, p) {
+  var tk = tickets(), scope = p.sample_scope, warn = '';
+  if (!v.reproducible && scope !== 'frozen') {
+    warn = '该版本只有冻结预测（不可复现规则族），测试范围已回退到「本版冻结 12 轮」。';
+    scope = 'frozen';
+  }
+  var idx = [];
+  if (scope === 'frozen') idx = (v.frozen_idx || []).slice();
+  else if (scope === 'custom') {
+    var pool = {};
+    D.rows.forEach(function (r, i) { if (r[2] > 0) pool[r[0]] = 1; });
+    var ds = Object.keys(pool).sort(), rnd = mulberry(Number(p.seed) || 1);
+    for (var i = ds.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)); var t = ds[i]; ds[i] = ds[j]; ds[j] = t; }
+    var need = Math.max(1, Math.round(p.rounds)) * Math.max(1, Math.round(p.days_per_round));
+    var take = {}; ds.slice(0, Math.min(need, ds.length)).forEach(function (d) { take[d] = 1; });
+    D.rows.forEach(function (r, i) { if (take[r[0]]) idx.push(i); });
+  } else {
+    var g = { train: [0], oos: [1,2,3], fresh: [3], all: [0,1,2,3] }[scope] || [0,1,2,3];
+    D.rows.forEach(function (r, i) { if (g.indexOf(r[2]) >= 0) idx.push(i); });
+  }
+  return { idx: idx.filter(function (i) { return tk.indexOf(D.rows[i][1]) >= 0; }), scope: scope, warn: warn };
+}
+
+/* ============ 渲染 ============ */
+function renderHeader() {
+  var m = D.meta || {};
+  $('hdr-chips').innerHTML = [
+    '样本 ' + m.n_rows + ' 行 × 3 票', '版本 ' + VERS.length + ' 个',
+    '信息时点 ' + 'T+1 09:25', '目标 ' + pct(m.target_rate, 0),
+    '数据生成 ' + (m.generated_at || '').slice(0, 16).replace('T', ' ')
+  ].map(function (x) { return '<span class="chip">' + esc(x) + '</span>'; }).join('');
+  $('disc').innerHTML = '<b>免责声明</b>：' + esc(m.disclaimer || '') +
+    '<br>' + esc(m.note || '');
+}
+function miniBar(v, cls) {
+  var w = Math.max(0, Math.min(100, (v || 0) * 100));
+  return '<span class="mini"><i class="' + (cls || '') + '" style="width:' + w.toFixed(1) + '%"></i></span>';
+}
+function bar(v, cls) {
+  var w = Math.max(0, Math.min(100, (v || 0) * 100));
+  var c = cls === 'bg' ? 'var(--big)' : (cls === 'sm' ? 'var(--down)' : 'var(--accent)');
+  return '<i class="' + (cls || '') + '" style="display:block;height:100%;width:' + w.toFixed(1) +
+    '%;background:' + c + '"></i>';
+}
+function applyVersionParams() {
+  var v = cur();
+  /* 切版本时同时载入该版当时的判分口径与弃权计分方式，
+     这样「当时总胜率 / 当时大波动胜率」与右侧测试结果默认一致。 */
+  P = Object.assign({}, DEFAULTS, v.params || {}, {
+    regime: v.regime || DEFAULTS.regime,
+    abstain_policy: v.family === 'abstain' ? 'exclude' : DEFAULTS.abstain_policy,
+    sample_scope: 'frozen'
+  });
+  Array.prototype.forEach.call($('ctrl-groups').querySelectorAll('[data-p]'), function (el) {
+    var q = (D.params || []).filter(function (x) { return x.id === el.getAttribute('data-p'); })[0];
+    if (!q) return;
+    var x = P[q.id];
+    el.value = q.type === 'select' ? String(x) : (q.scale ? (x * q.scale) : x);
+  });
+}
+function renderVersions() {
+  $('vn').textContent = '(' + VERS.length + ')';
+  $('vlist').innerHTML = VERS.map(function (v) {
+    var t = v.then || {}, c = v.common || {};
+    return '<div class="v' + (v.id === SEL ? ' on' : '') + '" data-id="' + esc(v.id) + '">' +
+      '<div class="r1"><span class="id">' + esc(v.id) + '</span>' +
+        '<span class="tag ' + (v.reproducible ? 'ok' : 'no') + '">' + (v.reproducible ? '参数可重算' :
+        (v.family === 'archive' ? '档案版' : '冻结回放')) + '</span></div>' +
+      '<div class="title">' + esc(v.title || '') + ' · ' + esc(v.rule || v.note || '') + '</div>' +
+      '<div class="nums"><div>总胜率<b>' + pct(t.rate) + '</b></div>' +
+        '<div>小波动胜率<b>' + pct(t.smallmove_rate) + '</b></div>' +
+        '<div>大波动胜率<b>' + pct(t.bigmove_rate) + '</b></div>' +
+        '<div>统一口径<b>' + pct(c.rate) + '</b></div></div>' +
+      '<div class="bar">' + bar(t.rate) + '</div>' +
+      '<div class="bar">' + bar(t.smallmove_rate, 'sm') + '</div>' +
+      '<div class="bar">' + bar(t.bigmove_rate, 'bg') + '</div>' +
+      '<div class="tags"><span class="tag">' + esc(v.coverage || '—') + '</span>' +
+        '<span class="tag">' + esc({strict3:'严格三分类', relaxed:'放宽含平', tolerance1:'1% 容错'}[v.regime] || v.regime || '—') + '</span>' +
+        '<span class="tag">seed ' + esc(v.seed || '—') + '</span></div></div>';
+  }).join('');
+  Array.prototype.forEach.call($('vlist').querySelectorAll('.v'), function (el) {
+    el.onclick = function () { SEL = el.getAttribute('data-id'); renderVersions(); applyVersionParams(); renderSel(); run(); };
+  });
+}
+function cur() { for (var i = 0; i < VERS.length; i++) if (VERS[i].id === SEL) return VERS[i]; return VERS[0]; }
+function renderSel() {
+  var v = cur(), t = v.then || {}, c = v.common || {}, f = v.frozen_at || '—';
+  $('sel-card').innerHTML = '<h2>' + esc(v.id) + ' · ' + esc(v.title || '') +
+    '<span class="badge">' + esc(v.family) + '</span>' +
+    (v.reproducible ? '<span class="badge green">参数可重算</span>' :
+      '<span class="badge gold">仅冻结回放</span>') + '</h2>' +
+    '<div class="desc">' + esc(v.rule || v.note || '') + '</div>' +
+    '<div class="kv">' + [
+      ['当时口径', ({strict3:'严格三分类', relaxed:'判涨/跌含平', tolerance1:'1% 容错'}[v.regime] || '—') + ' · ' + esc(v.coverage || '')],
+      ['当时总胜率', pct(t.rate) + '（' + (t.hit || 0) + '/' + (t.n || 0) + '）'],
+      ['当时小波动胜率 |ret|≤2%', pct(t.smallmove_rate) + '（' + (t.smallmove_hit || 0) + '/' +
+        (t.smallmove_n || 0) + '）· 基线 ' + pct(t.smallmove_baseline) + ' · 增量 ' + sgn(t.smallmove_lift)],
+      ['当时大波动胜率 |ret|>2%', pct(t.bigmove_rate) + '（' + (t.bigmove_hit || 0) + '/' +
+        (t.bigmove_n || 0) + '）· 基线 ' + pct(t.bigmove_baseline) + ' · 增量 ' + sgn(t.bigmove_lift)],
+      ['当时基线 / 增量', pct(t.baseline) + ' / ' + sgn(t.lift)],
+      ['统一口径总胜率', pct(c.rate) + '（增量 ' + sgn(c.lift) + '）'],
+      ['统一口径大波动', pct(c.bigmove_rate) + '（基线 ' + pct(c.bigmove_baseline) + '）'],
+      ['Wilson 95%', t.wilson ? '[' + t.wilson.map(function (x) { return r4(x); }).join(', ') + ']' : '—'],
+      ['冻结批次', 'seed ' + esc(v.seed || '—') + ' · 12 轮 × 10 日 × 3 票'],
+      ['冻结时间 / SHA', esc(f.slice(0, 16).replace('T', ' ')) + (v.master_sha256 ? ' · ' + esc(v.master_sha256.slice(0, 10)) + '…' : '')]
+    ].map(function (x) { return '<div>' + esc(x[0]) + '<b>' + x[1] + '</b></div>'; }).join('') + '</div>' +
+    (v.note ? '<div class="note">' + esc(v.note) + '</div>' : '') +
+    '<div class="note">当时成绩 = 该版自己的冻结批次 + 该版自己的判分口径；各版随机日批次不同，跨版本比较请看统一口径回放与相对基线增量。</div>';
+}
+function renderControls() {
+  var groups = {};
+  (D.params || []).forEach(function (q) { (groups[q.group] = groups[q.group] || []).push(q); });
+  $('ctrl-groups').innerHTML = Object.keys(groups).map(function (g) {
+    return '<div class="cg" data-g="' + esc(g) + '"><div class="h">' + esc(g) +
+      '<span>' + groups[g].length + ' 项 · 点击折叠</span></div><div class="body">' +
+      groups[g].map(function (q) {
+        var def = DEFAULTS[q.id];
+        var scaled = q.scale ? def * q.scale : def;
+        var input;
+        if (q.type === 'select') {
+          input = '<select data-p="' + q.id + '">' + q.options.map(function (o) {
+            return '<option value="' + esc(o[0]) + '"' + (String(def) === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+          }).join('') + '</select>';
+        } else {
+          input = '<input type="number" data-p="' + q.id + '" value="' + esc(scaled) + '"' +
+            ' min="' + (q.scale ? q.min * q.scale : q.min) + '" max="' + (q.scale ? q.max * q.scale : q.max) +
+            '" step="' + (q.scale ? q.step * q.scale : q.step) + '">';
+          if (q.unit) input += '<span class="unit">' + esc(q.unit) + '</span>';
+        }
+        var mark = { settlement: '判分', model: '模型', dataset: '测试集' }[q.affects] || '';
+        return '<div class="pr"><div class="l">' + esc(q.label) +
+          '<small>' + esc(q.hint || '') + ' · ' + mark + '</small></div><div class="c">' + input + '</div></div>';
+      }).join('') + '</div></div>';
+  }).join('');
+  Array.prototype.forEach.call($('ctrl-groups').querySelectorAll('.cg > .h'), function (h) {
+    h.onclick = function () { h.parentNode.classList.toggle('collapsed'); };
+  });
+  Array.prototype.forEach.call($('ctrl-groups').querySelectorAll('[data-p]'), function (el) {
+    el.onchange = function () {
+      var q = (D.params || []).filter(function (x) { return x.id === el.getAttribute('data-p'); })[0];
+      var v = el.value;
+      if (q.type !== 'select') {
+        var n = Number(v); if (!isFinite(n)) return;
+        n = Math.max(q.min, Math.min(q.max, q.scale ? n / q.scale : n));
+        P[q.id] = n;
+      } else P[q.id] = (q.options[0][0] === '0' || q.options[0][0] === '1') && /^[012]$/.test(v) ? Number(v) : v;
+    };
+  });
+}
+function readP() {
+  Array.prototype.forEach.call($('ctrl-groups').querySelectorAll('[data-p]'), function (el) {
+    var q = (D.params || []).filter(function (x) { return x.id === el.getAttribute('data-p'); })[0];
+    if (!q) return;
+    if (q.type === 'select') { P[q.id] = el.value; if (/^[012]$/.test(el.value) && q.id === 'baseline_dir') P[q.id] = Number(el.value); }
+    else { var n = Number(el.value) / (q.scale || 1); if (isFinite(n)) P[q.id] = Math.max(q.min, Math.min(q.max, n)); }
+  });
+  RECOMPUTE = $('recompute').checked;
+}
+function integrity() {
+  var ok = 0, tot = 0;
+  VERS.forEach(function (v) {
+    if (!v.pred_full) return;
+    var p = Object.assign({}, DEFAULTS, v.params || {});
+    var idx = []; for (var i = 0; i < D.rows.length; i += 7) idx.push(i);
+    var a;
+    a = jsPredict(v, p, idx);
+    idx.forEach(function (i, j) { tot++; if (a[j] === Number(v.pred_full[i])) ok++; });
+  });
+  $('integ').innerHTML = '引擎自检：浏览器端规则重算 vs 导出端默认参数预测，抽样 ' + tot + ' 条，一致 ' + ok +
+    ' 条（' + (tot ? (ok / tot * 100).toFixed(1) : '0') + '%）。' +
+    '仅「参数可重算」版本受模型类参数影响；其余版本始终使用已冻结的方向，不做事后改口。';
+}
+function groupRows(rows, keyfn, labelfn) {
+  var m = {};
+  rows.forEach(function (r) {
+    var k = keyfn(r); if (k === null || k === undefined) return;
+    (m[k] = m[k] || []).push(r);
+  });
+  return Object.keys(m).sort(function (a, b) { return Number(a) - Number(b); }).map(function (k) {
+    var g = m[k], hit = 0, bn = 0, bh = 0, sn = 0, sh = 0;
+    g.forEach(function (r) {
+      hit += r.h;
+      if (r.b) { bn++; bh += r.h; } else { sn++; sh += r.h; }
+    });
+    return { k: k, label: labelfn(k), n: g.length, hit: hit, rate: hit / g.length,
+             small_n: sn, small_rate: sn ? sh / sn : null,
+             big_n: bn, big_rate: bn ? bh / bn : null };
+  });
+}
+function renderDetail(s, p) {
+  var groups = [];
+  var rndOf = function (i) { var v = cur(); if (!v.rounds) return null;
+    for (var q = 0; q < v.rounds.length; q++) if ((v.rounds[q].dates || []).indexOf(D.rows[i][0]) >= 0) return q + 1;
+    return null; };
+  var g1 = groupRows(s.rows, function (r) { return rndOf(r.i); }, function (k) { return '第 ' + k + ' 轮'; });
+  var g2 = groupRows(s.rows, function (r) { return D.rows[r.i][1]; },
+    function (k) { return ['002650 ST加加','002397 梦洁股份','603027 千禾味业'][k]; });
+  var ge = qedges(D.fit.map(function (i) { return val(i, 'gap'); }), 5);
+  var g3 = groupRows(s.rows, function (r) { return dgtz(val(r.i, 'gap'), ge); },
+    function (k) { return '跳空分档 ' + k + '/4'; });
+  var g4 = groupRows(s.rows, function (r) { return r.b ? 1 : 0; },
+    function (k) { return k === '1' ? '大波动 |ret|>' + pct(p.bigmove_threshold, 1)
+      : '小波动 |ret|≤' + pct(p.bigmove_threshold, 1); });
+  [['按轮', g1], ['按票', g2], ['按跳空分档', g3], ['按波动', g4]].forEach(function (x) {
+    x[1].forEach(function (q) { groups.push([x[0]].concat(q)); });
+  });
+  $('detail-tbl').innerHTML = '<thead><tr><th>分组</th><th>场景</th><th>n</th><th>命中</th>' +
+    '<th>总胜率</th><th>条形</th><th>小波动 n</th><th>小波动胜率</th>' +
+    '<th>大波动 n</th><th>大波动胜率</th></tr></thead><tbody>' +
+    groups.map(function (x) { var q = x[1];
+      return '<tr><td>' + esc(x[0]) + '</td><td>' + esc(q.label) + '</td><td>' + q.n + '</td>' +
+        '<td>' + q.hit + '</td><td>' + pct(q.rate) + '</td><td>' + miniBar(q.rate) + '</td>' +
+        '<td>' + q.small_n + '</td><td>' + pct(q.small_rate) + '</td>' +
+        '<td>' + q.big_n + '</td><td>' + pct(q.big_rate) + '</td></tr>';
+    }).join('') + '</tbody>';
+}
+function run() {
+  readP();
+  var v = cur(), p = P;
+  var rs = resolveIdx(v, p), idx = rs.idx;
+  var dirs = getDirs(v, p, idx), s = stats(dirs, idx, p);
+  $('res-warn').innerHTML = rs.warn ? '<div class="warn">' + esc(rs.warn) + '</div>' : '';
+  $('res-badge').textContent = v.id + ' · ' + ({frozen:'本版冻结 12 轮',train:'训练池',oos:'全部样本外',
+    fresh:'未触碰 40 天',all:'全部 1395 行',custom:'自定义随机日'}[rs.scope] || rs.scope);
+  $('res-desc').textContent = '判分：' + ({strict3:'严格三分类',relaxed:'放宽（涨/跌含平）',
+    tolerance1:'1% 容错',custom:'自定义阈值'}[p.regime] || '') +
+    ' · 平线 ±' + pct(p.flat_threshold, 1) + ' · 容错 ' + pct(p.tol_up, 1) + '/' + pct(p.tol_down, 1) +
+    ' · 大波动线 ' + pct(p.bigmove_threshold, 1) + ' · 模型预测 ' +
+    (RECOMPUTE && v.reproducible ? '实时重算' : '冻结预测');
+  var st = [
+    ['总胜率', pct(s.rate), '威尔逊 [' + s.wilson.map(function (x) { return r4(x); }).join(', ') + ']', 'hi'],
+    ['小波动胜率', pct(s.small_rate), s.small_hit + '/' + s.small_n + ' · 基线 ' +
+      pct(s.small_baseline) + ' · 增量 ' + sgn(s.small_lift), ''],
+    ['大波动胜率', pct(s.big_rate), s.big_hit + '/' + s.big_n + ' · Wilson [' +
+      s.big_wilson.map(function (x) { return r4(x); }).join(', ') + '] · 基线 ' +
+      pct(s.big_baseline) + ' · 增量 ' + sgn(s.big_lift), 'big'],
+    ['常数基线', pct(s.baseline), '方向 ' + DIRS[Number(p.baseline_dir || 0)], ''],
+    ['相对基线增量', sgn(s.lift), '主指标', 'hi'],
+    ['大波动增量', sgn(s.big_lift), '大波动子样本基线 ' + pct(s.big_baseline), 'big'],
+    ['反向错误率', pct(s.reverse_error), 'n = ' + s.n + ' · 命中 ' + s.hit, ''],
+    ['预测分布', s.dist.slice(0,3).join(' / '), '跌 / 平 / 涨' + (s.dist[3] ? ' · 弃权 ' + s.dist[3] : ''), '']
+  ];
+  $('res-stats').innerHTML = st.map(function (x) {
+    return '<div class="st ' + x[3] + '"><div class="lb">' + esc(x[0]) + '</div>' +
+      '<div class="vl">' + esc(x[1]) + '</div><div class="ex">' + esc(x[2]) + '</div></div>';
+  }).join('');
+  renderDetail(s, p);
+  renderVerTable();
+}
+function renderVerTable() {
+  $('ver-tbl').innerHTML = '<thead><tr><th>版本</th><th>规则</th><th>当时口径</th><th>总胜率</th>' +
+    '<th>小波动胜率</th><th>小波动 n</th><th>大波动胜率</th><th>大波动 n</th>' +
+    '<th>当时基线</th><th>当时增量</th><th>统一口径总</th><th>统一口径小</th>' +
+    '<th>统一口径大</th><th>覆盖率</th></tr></thead><tbody>' +
+    VERS.map(function (v) {
+      var t = v.then || {}, c = v.common || {};
+      return '<tr' + (v.id === SEL ? ' style="background:#eef5fb"' : '') + '><td><b>' + esc(v.id) + '</b></td>' +
+        '<td>' + esc(v.rule || '—') + '</td>' +
+        '<td>' + esc({strict3:'严格三分类',relaxed:'放宽含平',tolerance1:'1% 容错'}[v.regime] || '—') + '</td>' +
+        '<td>' + pct(t.rate) + ' ' + miniBar(t.rate) + '</td>' +
+        '<td>' + pct(t.smallmove_rate) + ' ' + miniBar(t.smallmove_rate, 'bg') + '</td>' +
+        '<td>' + (t.smallmove_n === undefined ? '—' : t.smallmove_n) + '</td>' +
+        '<td>' + pct(t.bigmove_rate) + ' ' + miniBar(t.bigmove_rate, 'bg') + '</td>' +
+        '<td>' + (t.bigmove_n === undefined ? '—' : t.bigmove_n) + '</td>' +
+        '<td>' + pct(t.baseline) + '</td><td>' + sgn(t.lift) + '</td>' +
+        '<td>' + pct(c.rate) + '</td><td>' + pct(c.smallmove_rate) + '</td>' +
+        '<td>' + pct(c.bigmove_rate) + '</td>' +
+        '<td>' + esc(v.coverage || '—') + '</td></tr>';
+    }).join('') + '</tbody>';
+}
+function renderQuery() {
+  var seen = {}; D.rows.forEach(function (r) { if (r[2] > 0) seen[r[0]] = 1; });
+  var dates = Object.keys(seen).sort().reverse();
+  $('q-date').innerHTML = dates.map(function (d) { return '<option value="' + d + '">' + d + '</option>'; }).join('');
+}
+function query() {
+  readP();
+  var v = cur(), d = $('q-date').value, c = Number($('q-ticket').value);
+  var i = -1;
+  for (var j = 0; j < D.rows.length; j++) if (D.rows[j][0] === d && D.rows[j][1] === c) { i = j; break; }
+  if (i < 0) { $('q-out').innerHTML = '<div class="warn">该日期 / 标的无样本行。</div>'; return; }
+  var dirs = getDirs(v, P, [i]), pd = dirs[0], r = retOf(i), h = hitOf(pd, r, P);
+  var ge = qedges(D.fit.map(function (q) { return val(q, 'gap'); }), 5);
+  var ve = qedges(D.fit.map(function (q) { return val(q, 'vs'); }), 8);
+  $('q-out').innerHTML = '<div class="kv">' + [
+    ['样本', d + ' · ' + ['002650','002397','603027'][c]],
+    ['预测方向', '<span class="' + CLS[pd] + '">' + DIRS[pd] + '</span>'],
+    ['实际次日涨跌幅', '<span class="' + (r > 0 ? 'pos' : (r < 0 ? 'neg' : 'neutral')) + '">' + pct(r) + '</span>'],
+    ['判分结果', h === 1 ? '<span class="pos">正确</span>' : '<span class="neg">不正确</span>'],
+    ['跳空 / 分档', pct(val(i, 'gap')) + ' · 第 ' + dgtz(val(i, 'gap'), ge) + ' 档'],
+    ['低波动分 / 分档', r4(val(i, 'vs')) + ' · 第 ' + dgtz(val(i, 'vs'), ve) + ' 档'],
+    ['竞价宽度 / 行业', r4(val(i, 'breadth')) + ' / ' + r4(val(i, 'sec'))],
+    ['大波动样本', Math.abs(r) > P.bigmove_threshold ? '是' : '否']
+  ].map(function (x) { return '<div>' + esc(x[0]) + '<b>' + x[1] + '</b></div>'; }).join('') + '</div>' +
+  '<div class="note">该查询是历史回放：次日涨跌幅只用于判分展示，不参与预测。' +
+  esc(D.meta.information_set || '') + '</div>';
+}
+function renderReg() {
+  $('reg-kv').innerHTML = [
+    ['版本注册文件', 'versions.json（与网页同目录）'],
+    ['当前版本数', VERS.length + ' 个'],
+    ['可复现规则族', VERS.filter(function (v) { return v.reproducible; }).length + ' 个'],
+    ['数据文件', 'lab-data.js · ' + (D.rows || []).length + ' 行 × ' + (D.meta.cols || []).length + ' 特征']
+  ].map(function (x) { return '<div>' + esc(x[0]) + '<b>' + esc(x[1]) + '</b></div>'; }).join('');
+}
+/* ============ ST加加单票专项（独立数据通道，不并入版本表） ============ */
+function spTable(id, head, body) {
+  $(id).innerHTML = '<thead><tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') +
+    '</tr></thead><tbody>' + body.map(function (r) {
+      return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
+    }).join('') + '</tbody>';
+}
+function renderSpecialLab() {
+  var S = window.LAB_SPECIAL || {};
+  if (!S.protocol) { $('sp-card').style.display = 'none'; return; }
+  $('sp-card').style.display = '';
+  var N = S.near2y || {}, FZ = S.freeze || {}, G = S.final || {},
+      MS = G.main_score_120 || {}, RC = G.all_oos_recheck || {}, SRC = S.dims || {},
+      BC = S.bigcond || {}, S1 = S.step1 || {};
+  function w(a) { return (a && a.length === 2) ? pct(a[0]) + ' ~ ' + pct(a[1]) : '—'; }
+  function d(v) { return (v === undefined || v === null || v === '') ? '—' : esc(v); }
+  $('sp-scope').textContent = S.scope + ' 数据文件 special-data.js，更新于 ' + d(S.updated_at);
+  $('sp-stats').innerHTML = [
+    ['近两年总胜率', pct(N.rate), 'Wilson [' + w(N.wilson_95) + ']'],
+    ['近两年小波动胜率', pct(N.smallmove_rate), d(N.smallmove_hit) + '/' + d(N.smallmove_n) + ' · 基线 ' + pct(N.smallmove_baseline)],
+    ['近两年大波动胜率', pct(N.bigmove_rate), d(N.bigmove_hit) + '/' + d(N.bigmove_n) + ' · 基线 ' + pct(N.bigmove_baseline)],
+    ['相对常数跌增量', '+' + r4(N.lift_over_baseline), '大波动 +' + r4(N.bigmove_lift)],
+    ['相对同批参照增量', r4(N.lift_over_same_batch_ref), '大波动 ' + r4(N.bigmove_lift_over_same_batch_ref)],
+    ['V50 主成绩 120 条', pct(MS.rate), '小 ' + pct(MS.smallmove_rate) + ' / 大 ' + pct(MS.bigmove_rate)]
+  ].map(function (x) {
+    return '<div class="st"><div class="lb">' + esc(x[0]) + '</div><div class="vl">' +
+      esc(x[1]) + '</div><div class="ex">' + esc(x[2]) + '</div></div>';
+  }).join('');
+  $('sp-kv').innerHTML = [
+    ['日期池', (FZ.date_range || []).join(' → ') + ' · ' + d(FZ.n) + ' 个基准日'],
+    ['流程纪律', '先冻结全部预测并固化 SHA256，再由独立脚本读次日收益机械判分；冻结阶段不加载 ret'],
+    ['冻结 SHA256', d((FZ.sha256 || '').slice(0, 16)) + '… · ' + d(FZ.frozen_at)],
+    ['V50 定稿', d(G.best) + ' · 训练池大波动 CV ' + r4(G.cv_big) + '（参照 ' + r4(G.ref_cv_big) + '）'],
+    ['拟合池', ((FZ.rule || {}).fit_range || []).join(' → ') + ' · ' + d((FZ.rule || {}).n_fit) + ' 天'],
+    ['Step1 全周期池', d((S1.pool || {}).date_pool) + ' 天 · ' + ((S1.pool || {}).first || '—') +
+      ' → ' + ((S1.pool || {}).last || '—') + ' · ' + d((S1.acceptance_gate || {}).verdict)]
+  ].map(function (x) {
+    return '<div>' + esc(x[0]) + '<b>' + esc(x[1]) + '</b></div>';
+  }).join('');
+  spTable('sp-three-tbl', ['子样本', 'n', '命中', '胜率', 'Wilson 95%', '常数跌基线', '相对增量'], [
+    ['总', d(N.n), d(N.hit), pct(N.rate), w(N.wilson_95), pct(N.constant_down_baseline), '+' + r4(N.lift_over_baseline)],
+    ['小波动 (|ret|≤2%)', d(N.smallmove_n), d(N.smallmove_hit), pct(N.smallmove_rate),
+     w(N.smallmove_wilson_95), pct(N.smallmove_baseline), r4(N.smallmove_lift)],
+    ['大波动 (|ret|>2%)', d(N.bigmove_n), d(N.bigmove_hit), pct(N.bigmove_rate),
+     w(N.bigmove_wilson_95), pct(N.bigmove_baseline), '+' + r4(N.bigmove_lift)]
+  ]);
+  var rr = [
+    ['V50 主成绩 120 条', {n: MS.n, rate: MS.rate, smallmove_rate: MS.smallmove_rate,
+      bigmove_rate: MS.bigmove_rate, lift_over_ref: MS.lift_over_same_batch_ref, wilson_95: MS.wilson_95}],
+    ['新切分全部样本外 706 天', RC.new_split_706],
+    ['旧切分全部样本外 1217 天', RC.old_split_1217],
+    ['未触碰 348 天', RC.fresh_348]
+  ].map(function (x) {
+    var a = x[1] || {};
+    return [esc(x[0]), d(a.n === undefined ? {'新切分全部样本外 706 天':706,
+      '旧切分全部样本外 1217 天':1217, '未触碰 348 天':348}[x[0]] : a.n),
+      pct(a.rate), pct(a.smallmove_rate), pct(a.bigmove_rate),
+      sgn(a.lift_over_ref === undefined ? a.lift_over_same_batch_ref : a.lift_over_ref),
+      w(a.wilson_95)];
+  });
+  spTable('sp-recheck-tbl', ['口径', 'n', '总胜率', '小波动', '大波动', '相对参照增量', 'Wilson 95%'], rr);
+  $('sp-recheck-note').textContent = RC.note || G.verdict || '';
+  spTable('sp-trace-tbl', ['版本', '族', '切分/目标', '定稿', 'CV', '总胜率', '小波动', '大波动', '同批增量'],
+    (S.trace || []).map(function (t) {
+      return [esc(t.v), esc(t.family), esc((t.split || 'old') + '/' + (t.objective || 'all')),
+        esc(String(t.best || '').slice(0, 30)), r4(t.cv), pct(t.rate), pct(t.small),
+        pct(t.big), sgn(t.d_rate)];
+    }));
+  spTable('sp-dims-tbl', ['新信息源维', '训练池覆盖', '样本外覆盖', '训练大波动 AUC', '样本外大波动 AUC'],
+    Object.keys(SRC).map(function (k) {
+      var a = SRC[k] || {};
+      return [esc(k), r4(a.coverage_train), r4(a.coverage_oos), r4(a.auc_train_big), r4(a.auc_oos_big)];
+    }));
+  $('sp-verdict').innerHTML = [
+    ['置换对照（400 次）', 'p=' + d((N.permute || {}).perm_p) + ' · 大波动 p=' + d((N.permute || {}).perm_bigmove_p)],
+    ['V50 依据组合', Object.keys(G.combo_steps || {}).map(function (k) {
+      return k + ' = ' + G.combo_steps[k]; }).join('；')],
+    ['训练池大波动归因', '大波动 ' + d(BC.big_n) + ' 条，常数跌基线 0.4937；gap>0 判涨 0.7094（n=320）、gap<0 & peer_excess<0 判跌 0.7053（n=190）'],
+    ['口径变更', S.objective_change || ''],
+    ['纪律', S.discipline_note || '未松门禁、未按样本外挑规则、未做盘前价量重参数化；改的是判断依据定义与各层权重'],
+    ['如实标注', '近两年全量大波动 ' + pct(N.bigmove_rate) +
+      ' 未到 70%；V50 主成绩 76% 是 120 条随机抽日批次，不能当全量口径']
+  ].map(function (x) { return '<div>' + esc(x[0]) + '：' + esc(x[1]) + '</div>'; }).join('');
+}
+function boot() {
+  /* 坑 AO：分享链接带 ?sharecode=，站内跳转也必须带上，否则网关 403 */
+  if ($('dash-link')) $('dash-link').href = 'dashboard.html' + (location.search || '');
+  renderHeader(); renderVersions(); renderSel(); renderControls(); renderQuery(); renderReg(); renderSpecialLab();
+  applyVersionParams(); integrity(); run();
+  $('run').onclick = run;
+  $('q-run').onclick = query;
+  $('reset').onclick = function () { applyVersionParams(); run(); };
+  $('recompute').onchange = run;
+  Array.prototype.forEach.call(document.querySelectorAll('.tk'), function (x) { x.onchange = run; });
+  $('reg-tpl').onclick = function () {
+    $('reg-json').value = JSON.stringify({
+      id: 'V29', title: '新版本名称', family: 'lut2', rule: 'breadthgap_3x5',
+      regime: 'tolerance1', coverage: '全覆盖·禁止弃权', seed: 20261219, reproducible: true,
+      cfg: { c1: 'gap', c2: 'breadth', n1: 5, n2: 3, bins_param: 'breadth_bins' },
+      params: { gap_bins: 5, breadth_bins: 3, lut_min_samples: 5 },
+      then: { rate: null, bigmove_rate: null }, common: { rate: null, bigmove_rate: null }
+    }, null, 2);
+  };
+  $('reg-add').onclick = function () {
+    try {
+      var o = JSON.parse($('reg-json').value);
+      if (!o.id) throw new Error('缺少 id');
+      if (VERS.some(function (v) { return v.id === o.id; })) throw new Error('id 已存在');
+      if (o.family === 'lut1' || o.family === 'lut2' || o.family === 'abstain') o.reproducible = true;
+      o.params = Object.assign({}, DEFAULTS, o.params || {});
+      if (o.reproducible && o.cfg) {
+        o.params.gap_bins = o.cfg.n1 || o.params.gap_bins;
+        if (o.cfg.bins_param) o.params[o.cfg.bins_param] = o.cfg.n2 || 3;
+      }
+      VERS.push(o); SEL = o.id;
+      renderVersions(); applyVersionParams(); renderSel(); renderReg(); run();
+      $('reg-msg').textContent = o.id + ' 已加入可选版本（本次会话有效；要长期保留请写入 versions.json）。';
+    } catch (e) { $('reg-msg').textContent = '登记失败：' + e.message; }
+  };
+}
+/* 版本注册表：先渲染，再异步合并 versions.json 中的新增 / 更新条目 */
+boot();
+/* special-data.js 由 document.write 注入，可能在 boot 之后才加载完成 */
+window.addEventListener('load', function () { if (window.LAB_SPECIAL) renderSpecialLab(); });
+fetch('versions.json' + (location.search || ''), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (reg) {
+  (reg.versions || []).forEach(function (nv) {
+    var k = -1; VERS.forEach(function (v, i) { if (v.id === nv.id) k = i; });
+    if (k >= 0) Object.assign(VERS[k], nv); else {
+      nv.params = Object.assign({}, DEFAULTS, nv.params || {});
+      if (nv.family === 'lut1' || nv.family === 'lut2' || nv.family === 'abstain') nv.reproducible = true;
+      VERS.push(nv);
+    }
+  });
+  renderVersions(); applyVersionParams(); renderSel(); renderReg(); integrity(); run();
+  if (window.LAB_SPECIAL) renderSpecialLab();
+}).catch(function () { /* 单文件部署时无注册表也能跑 */
+  if (window.LAB_SPECIAL) renderSpecialLab();
+});
+</script>
+</body>
+</html>
