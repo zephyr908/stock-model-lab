@@ -83,11 +83,17 @@ main{min-width:0}
   padding:4px 5px;font-size:11.5px;background:#fff;color:var(--ink)}
 .pr input[type=range]{width:100%;accent-color:var(--accent)}
 .pr .unit{font-size:10.5px;color:var(--sub);white-space:nowrap}
-.period-row{display:flex;gap:6px;align-items:center;padding:8px 0 4px;font-size:11.5px;color:var(--sub)}
-.period-row input[type=date]{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;
-  padding:5px 6px;font-size:11.5px;color:var(--ink);background:#fff}
-.period-row input[type=date]:disabled{background:#f4f6f8;color:#98a2ad}
-.quick{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 2px}
+.period-bar{border:1.5px solid var(--accent);border-radius:10px;background:#f4f8fc;
+  padding:12px 14px;margin:13px 0 4px}
+.pb-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:13px;font-weight:600;
+  color:var(--ink);margin-bottom:10px}
+.pb-h span{font-size:11px;font-weight:400;color:var(--sub)}
+.pb-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pb-row label{font-size:11.5px;color:var(--sub);display:flex;align-items:center;gap:6px}
+.pb-row input[type=date]{border:1px solid var(--line);border-radius:6px;padding:6px 8px;
+  font-size:12px;color:var(--ink);background:#fff}
+.pb-row select{font-size:11.8px;border:1px solid var(--line);border-radius:6px;padding:6px 8px;color:var(--ink);background:#fff}
+.quick{display:flex;flex-wrap:wrap;gap:6px}
 .quick button{font-size:11px;padding:5px 9px;white-space:nowrap}
 .quick button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .btnbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
@@ -255,6 +261,19 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
         每天 09:25 拿到方向后按集合竞价开盘价调仓，按「判断把握度」决定买多少 / 减多少仓。
         默认参数来自训练池 5 折 walk-forward 选出的 5/5 逐段门禁候选。这里是历史回放，不是前向交易信号。</div>
       <div class="warn" id="tr-scope-warn">目前只有 002650 ST加加 接入了定制模型；其它标的接入后会出现在「选择股票」里，未接入的不做占位数据。</div>
+      <div class="period-bar">
+        <div class="pb-h">模拟时段 · 自由选起止日期 <span>直接改日期即自动切到自定义时段；点快捷按钮一键切换</span></div>
+        <div class="pb-row">
+          <label>快捷预设 <select id="tr-range"></select></label>
+          <label>起 <input type="date" id="tr-date-from"></label>
+          <label>止 <input type="date" id="tr-date-to"></label>
+          <div class="quick" id="tr-quick">
+            <button type="button" data-q="2024">2024 年</button><button type="button" data-q="2025">2025 年</button>
+            <button type="button" data-q="2425">2024–2025</button><button type="button" data-q="2026">2026 年</button>
+            <button type="button" data-q="all">全部样本外</button></div>
+        </div>
+        <div class="note" id="tr-period-note" style="margin:9px 0 0"></div>
+      </div>
       <div class="ctrl-groups">
         <div class="cg"><div class="h">账户与数据 <span>回放设置</span></div><div class="body">
           <div class="pr"><div class="l">选择股票<small>每只股票有自己的定制模型</small></div><div class="c">
@@ -265,17 +284,6 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
             <select id="tr-version"></select></div></div>
           <div class="pr"><div class="l">模拟初始资金<small>默认为 10 万元</small></div><div class="c">
             <input type="number" id="tr-capital" value="100000" min="1000" step="10000"><span class="unit">元</span></div></div>
-        </div></div>
-        <div class="cg"><div class="h">模拟时段 <span>自由选起止日期</span></div><div class="body">
-          <div class="pr"><div class="l">快捷预设<small>选自定义后可直接改起止日期</small></div><div class="c">
-            <select id="tr-range"></select></div></div>
-          <div class="period-row"><span>起</span><input type="date" id="tr-date-from">
-            <span>止</span><input type="date" id="tr-date-to"></div>
-          <div class="quick" id="tr-quick">
-            <button type="button" data-q="2024">2024 年</button><button type="button" data-q="2025">2025 年</button>
-            <button type="button" data-q="2425">2024–2025</button><button type="button" data-q="2026">2026 年</button>
-            <button type="button" data-q="all">全部样本外</button></div>
-          <div class="note" id="tr-period-note" style="margin:6px 0 0"></div>
         </div></div>
         <div class="cg"><div class="h">按把握调仓 <span>把握大买多 / 把握小买少或不买</span></div><div class="body">
           <div class="pr"><div class="l">启用把握度仓位<small>关闭则回到固定满仓口径</small></div><div class="c">
@@ -1026,11 +1034,9 @@ function renderTradeRanges(M) {
   if (opts.map(function (o) { return o[0]; }).indexOf($('tr-range').value) < 0) $('tr-range').value = 'all';
   var P = tradePeriod(M), a = $('tr-date-from'), b = $('tr-date-to');
   a.min = b.min = D[0] || ''; a.max = b.max = D[D.length - 1] || '';
-  if ($('tr-range').value === 'custom') {
-    a.disabled = b.disabled = false;
-  } else {
-    a.value = P.start; b.value = P.end; a.disabled = b.disabled = true;
-  }
+  // 日期框始终可编辑：用户一改就由 onchange 自动切到 custom，不必先去下拉里找「自定义时段」
+  a.disabled = b.disabled = false;
+  if ($('tr-range').value !== 'custom') { a.value = P.start; b.value = P.end; }
   $('tr-period-note').textContent = '生效时段：' + P.start + ' → ' + P.end + ' · 共 ' + P.n + ' 个交易日';
   Array.prototype.forEach.call($('tr-quick').querySelectorAll('button'), function (btn) {
     btn.classList.toggle('on', btn.getAttribute('data-q') === (P.quick || ''));
@@ -1137,6 +1143,21 @@ function trCurve(curve, bhCurve, P) {
     (P ? '<text x="' + (W - pad) + '" y="' + (H - 8) + '" text-anchor="end" font-size="10" fill="var(--sub)">' +
       esc(P.start) + ' → ' + esc(P.end) + '</text>' : '') + '</svg>';
 }
+/* 结果屏蔽准入：预测串必须在结果数据装载之前冻结并留 SHA；
+   网页端没有任何预测函数，只按冻结串做机械成交。校验不过一律拒绝计算预期收益。*/
+function tradeFreezeGuard(M, best) {
+  var pred = (M.preds || {})[best] || '';
+  var sha = M.pred_freeze_sha || '';
+  var ok = /^[0-9a-f]{64}$/.test(sha) && M.settlement_loaded_after_freeze === true &&
+    pred.length === (M.dates || []).length &&
+    !!TRADE.result_shield_policy && !!TRADE.no_lookahead;
+  if (!ok) {
+    $('tr-note').textContent = '✗ 结果屏蔽校验未通过：预测未先冻结 / SHA 缺失，拒绝计算预期收益';
+    $('tr-badge').textContent = '结果屏蔽校验未通过';
+    return false;
+  }
+  return true;
+}
 function runBacktest(feedback) {
   if (!TRADE_READY) return;
   var cap = Math.max(1000, trNum('tr-capital', 100000)), capPos = Math.min(1, Math.max(0, trNum('tr-pos', 100) / 100));
@@ -1158,6 +1179,7 @@ function runBacktest(feedback) {
   var M = activeModel(), ST = activeStock(), best = $('tr-version').value,
       pred = (M.preds || {})[best] || '';
   var CFG = (M.confidence || {}), LV = (CFG.levels_oos || {})[defn] || [];
+  if (!tradeFreezeGuard(M, best)) return;
   var D = M.dates || [], R = M.ret || [], G = M.gap || [], N = D.length;
   var P = tradePeriod(M), from = P.from, to = P.to;
   // 09:25 成交价：CUM[i]=close(T_i)/close(T_0)，px[i]=CUM[i]×(1+gap[i])
@@ -1246,6 +1268,9 @@ function runBacktest(feedback) {
   $('tr-verdict').innerHTML = [
     ['定制模型', (ST.label || ST.code || '') + ' · ' + (M.name || '—') + ' · ' + (M.desc || '—') +
       '；当前版本 ' + best + (best === M.final ? '（该模型定稿）' : '（非定稿版本）')],
+    ['结果屏蔽', '预测串在样本外结果数据装载之前已冻结（SHA ' + String(M.pred_freeze_sha || '').slice(0, 12) +
+      '…）；浏览器端不含预测函数，只按冻结串机械成交；每次计算预期收益前先跑准入校验，' +
+      '不允许先看结果再改预测；仓位与时段参数只在训练池选、在已冻结预测上回放'],
     ['口径', '预测由 ' + (M.train_range || '训练池') + ' 训练池拟合，只在严格样本外回放；当前模拟时段 ' +
       P.start + ' → ' + P.end + ' 共 ' + n + ' 个交易日，收益、回撤、三项胜率、逐档统计均只统计该时段；' +
       '09:25 按 gap=open(T+1)/close(T)-1 调仓，价格变动按 close 序列结算，不含 09:30 后数据'],
