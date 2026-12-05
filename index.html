@@ -1350,13 +1350,26 @@ function renderVault() {
   }
   $('vault-asof').textContent = st.as_of || '—';
   $('vault-sub').textContent = (v.files || 0) + ' 个真实文件 · ' + (v.dated_rows || 0) + ' 条带日期记录';
-  $('vault-sets').innerHTML = (st.datasets || []).map(function (x) {
+  var sets = (st.datasets || []).map(function (x) {
     return '<div class="vs"><span>' + esc(x.name) + '</span><b>' +
       esc(x.last || (x.rows === null ? '二进制' : '—')) +
       (x.rows === null || x.rows === undefined ? '' : ' · ' + x.rows + ' 行') + '</b></div>';
-  }).join('');
-  $('vault-note').textContent = 'A股 T+1：当日买入份额次日才可卖 · 缺口：09:30 后分时/盘口未接入、真实成交价缺失 · 最近检查 ' +
+  });
+  var MV = TRADE.minute_vault;
+  if (MV && MV.coverage) {
+    sets.push('<div class="vs"><span>逐分钟价（近 5 日可得，append-only 累积）</span><b>' +
+      esc(MV.minute.last || '—') + ' · ' + MV.minute.rows + ' 行 / ' + MV.minute.trading_days + ' 天</b></div>');
+    sets.push('<div class="vs"><span>5 分钟 K（近 1 月可得，append-only 累积）</span><b>' +
+      esc(MV.m5.last || '—') + ' · ' + MV.m5.rows + ' 根 / ' + MV.m5.trading_days + ' 天</b></div>');
+  }
+  $('vault-sets').innerHTML = sets.join('');
+  $('vault-note').textContent = 'A股 T+1：当日买入份额次日才可卖 · 分钟仓已积累 ' +
+    (MV && MV.coverage ? MV.coverage.trading_days : 0) + ' 个交易日（' +
+    (MV && MV.coverage ? esc(MV.coverage.first || '—') + '→' + esc(MV.coverage.last || '—') : '—') +
+    '，每次更新 append-only 去重追加）· 仍缺：逐笔成交 / 09:15–09:25 竞价明细 / 盘口队列 / 真实委托回报 · 最近检查 ' +
     (v.last_checked ? String(v.last_checked).slice(0, 16).replace('T', ' ') : '—');
+  $('vault-sets').setAttribute('data-minute-days', MV && MV.coverage ? MV.coverage.trading_days : 0);
+  $('vault-note').setAttribute('data-minute-vault', MV && MV.coverage ? '1' : '0');
 }
 /* 盘前信息收集完成时刻：字段可得时点 → 挂单/下单时点 → 收益计算时点 → 该信息集下的胜率。
    两套三项胜率都来自已冻结串（info_cutoff_summary.json），网页不重算、不挑规则。*/
