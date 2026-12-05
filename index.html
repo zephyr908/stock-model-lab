@@ -153,7 +153,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
 </header>
 <div class="tabs" id="tabs">
   <button class="tab on" data-tab="lab">模型实验室 · 版本与参数测试台</button>
-  <button class="tab" data-tab="trade">ST加加 · 模拟交易台</button>
+  <button class="tab" data-tab="trade">模拟交易台</button>
 </div>
 <div class="km-wrap" id="km-wrap">
   <div class="km-h">重要指标一览 · 当前版本三项胜率 / ST加加专项近两年 / V50 主成绩</div>
@@ -243,18 +243,21 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
 
    <div id="tab-trade" hidden>
     <div class="card">
-      <h2>模拟交易台 · 按冻结预测机械买卖 <span class="badge gold">独立标签页</span></h2>
-      <div class="desc">当前标的 ST加加（002650）。预测由训练池拟合、只在严格样本外 706 天回放；
+      <h2>模拟交易台 · 按定制模型的冻结预测机械买卖 <span class="badge gold">独立标签页</span></h2>
+      <div class="desc">每只股票可选自己的定制模型，模型内再选版本。预测由训练池拟合、只在严格样本外回放；
         每天 09:25 拿到方向后按集合竞价开盘价调仓，按「判断把握度」决定买多少 / 减多少仓。
         默认参数来自训练池 5 折 walk-forward 选出的 5/5 逐段门禁候选。这里是历史回放，不是前向交易信号。</div>
+      <div class="warn" id="tr-scope-warn">目前只有 002650 ST加加 接入了定制模型；其它标的接入后会出现在「选择股票」里，未接入的不做占位数据。</div>
       <div class="ctrl-groups">
         <div class="cg"><div class="h">账户与数据 <span>回放设置</span></div><div class="body">
-          <div class="pr"><div class="l">选择股票<small>当前只接入 ST加加单票专项</small></div><div class="c">
-            <select id="tr-ticket"><option value="002650">002650 ST加加</option></select></div></div>
+          <div class="pr"><div class="l">选择股票<small>每只股票有自己的定制模型</small></div><div class="c">
+            <select id="tr-ticket"></select></div></div>
+          <div class="pr"><div class="l">定制模型<small id="tr-model-note">当前股票的专属模型</small></div><div class="c">
+            <select id="tr-model"></select></div></div>
+          <div class="pr"><div class="l">模型版本<small id="tr-version-note">该定制模型的冻结版本</small></div><div class="c">
+            <select id="tr-version"></select></div></div>
           <div class="pr"><div class="l">模拟初始资金<small>默认为 10 万元</small></div><div class="c">
             <input type="number" id="tr-capital" value="100000" min="1000" step="10000"><span class="unit">元</span></div></div>
-          <div class="pr"><div class="l">模型版本<small>专项 11 版冻结预测，V50 为当前定稿</small></div><div class="c">
-            <select id="tr-version"></select></div></div>
           <div class="pr"><div class="l">回放区间<small>全部严格样本外 / 近两年 / 未触碰</small></div><div class="c">
             <select id="tr-range"><option value="all">全部样本外 706 天</option>
               <option value="near2y">近两年 487 天</option><option value="fresh">未触碰 348 天</option></select></div></div>
@@ -972,17 +975,80 @@ function switchTab(name) {
   });
   if (name === 'trade' && TRADE_READY && !$('tr-stats').children.length) runBacktest(false);
 }
-function initTradeTab() {
+/* 多股票模拟交易台：股票 → 定制模型 → 版本三级联动。
+   新股票 / 新定制模型只要在 trade-data.js 的 stocks 下按同一结构追加，三个下拉自动出现。*/
+function tradeStocks() {
+  if (TRADE.stocks) return TRADE.stocks;
+  // 兼容旧版 lab_trade_v1 平铺数据（离线缓存 / 旧发布目录）
+  var m = { id: 'legacy', name: '单票定制模型', short: '单票专项', desc: TRADE.scope || '',
+            final: 'cmb|ABD', train_range: '', scope: TRADE.scope || '',
+            dates: TRADE.dates, ret: TRADE.ret, gap: TRADE.gap, big: TRADE.big,
+            versions: TRADE.versions, preds: TRADE.preds,
+            range_marks: { near2y: '2024-12-02', fresh: '2025-07-01' },
+            confidence: TRADE.confidence, strategy: TRADE.strategy };
+  return { '002650': { code: '002650', name: 'ST加加', label: '002650 ST加加',
+                       models: { legacy: m } } };
+}
+function activeStock() {
+  var S = tradeStocks(), k = Object.keys(S);
+  return S[$('tr-ticket') && $('tr-ticket').value] || S[k[0]] || {};
+}
+function activeModel() {
+  var st = activeStock(), ms = st.models || {}, k = Object.keys(ms);
+  return ms[$('tr-model') && $('tr-model').value] || ms[k[0]] || {};
+}
+function renderTradeRanges(M) {
+  var D = M.dates || [], mk = M.range_marks || {}, cur = $('tr-range').value, opts = [
+    ['all', '全部样本外 ' + D.length + ' 天']];
+  [['near2y', '近两年'], ['fresh', '未触碰']].forEach(function (x) {
+    var i = mk[x[0]] ? D.indexOf(mk[x[0]]) : -1;
+    if (i >= 0) opts.push([x[0], x[1] + ' ' + (D.length - i) + ' 天']);
+  });
+  $('tr-range').innerHTML = opts.map(function (o) {
+    return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+  }).join('');
+  if (opts.map(function (o) { return o[0]; }).indexOf($('tr-range').value) < 0) $('tr-range').value = 'all';
+}
+function renderTradeSelectors(mode) {
   // 坑 AP：trade-data.js 由 document.write 注入，可能晚于 boot；此时只跳过初始化，
   // 绝不改写 tab-trade 的 DOM，否则后续控件绑定会拿到 null。
-  if (!TRADE.protocol || TRADE_READY) return;
-  $('tr-version').innerHTML = (TRADE.versions || []).map(function (v) {
-    return '<option value="' + esc(v.best) + '"' + (v.best === 'cmb|ABD' ? ' selected' : '') + '>' +
-      esc(v.id) + ' · ' + esc(v.best) + (v.big === null || v.big === undefined ? '' : ' · 大波动 ' + pct(v.big)) +
-      '</option>';
+  if (!TRADE.protocol) return;
+  var S = tradeStocks(), def = TRADE.default || {}, codes = Object.keys(S);
+  if (!codes.length) return;
+  var tk = mode === 'init' ? (def.ticket || codes[0]) : $('tr-ticket').value;
+  if (codes.indexOf(tk) < 0) tk = codes[0];
+  $('tr-ticket').innerHTML = codes.map(function (c) {
+    return '<option value="' + esc(c) + '">' + esc(S[c].label || S[c].name || c) + '</option>';
   }).join('');
+  $('tr-ticket').value = tk;
+  var st = S[tk], ms = st.models || {}, mids = Object.keys(ms);
+  var mid = mode === 'init' ? (def.model || mids[0]) :
+            mode === 'ticket' ? ((def.model && ms[def.model] && def.model) || mids[0]) : $('tr-model').value;
+  if (mids.indexOf(mid) < 0) mid = mids[0];
+  $('tr-model').innerHTML = mids.map(function (k) {
+    return '<option value="' + esc(k) + '">' + esc(ms[k].name || k) + '</option>';
+  }).join('');
+  $('tr-model').value = mid;
+  var M = ms[mid] || {}, vs = M.versions || [];
+  var v = mode === 'init' ? (def.version || M.final) :
+          (mode === 'ticket' || mode === 'model') ? (M.final || def.version) : $('tr-version').value;
+  if (!vs.some(function (x) { return x.best === v; })) v = M.final || (vs[0] || {}).best;
+  $('tr-version').innerHTML = vs.map(function (x) {
+    return '<option value="' + esc(x.best) + '"' + (x.best === v ? ' selected' : '') + '>' +
+      esc(x.id) + ' · ' + esc(x.best) + (x.big === null || x.big === undefined ? '' : ' · 大波动 ' + pct(x.big)) +
+      (x.best === M.final ? ' · 定稿' : '') + '</option>';
+  }).join('');
+  $('tr-version').value = v;
+  $('tr-model-note').textContent = M.desc || '当前股票的专属模型';
+  $('tr-version-note').textContent = (M.name || '定制模型') + ' 共 ' + vs.length + ' 版冻结预测';
+  renderTradeRanges(M);
+  var total = codes.reduce(function (a, c) { return a + Object.keys(S[c].models || {}).length; }, 0);
+  $('tr-scope-warn').textContent = '已接入 ' + codes.length + ' 只股票 / ' + total +
+    ' 套定制模型；' + (st.note || '其余标的接入定制模型后会自动出现在「选择股票」里') +
+    '。没有真实冻结数据的标的不做占位数据。';
   TRADE_READY = true;
 }
+function initTradeTab() { renderTradeSelectors('init'); }
 function trCurve(curve, bhCurve) {
   var W = 680, H = 220, pad = 34;
   var all = curve.concat(bhCurve), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
@@ -1026,12 +1092,13 @@ function runBacktest(feedback) {
     if (shape === 'toponly') t = t >= 0.75 ? 1 : 0;
     tab.push(confOn ? (lo + (1 - lo) * t) * capPos : capPos);
   }
-  var best = $('tr-version').value, pred = TRADE.preds[best] || '';
-  var CFG = (TRADE.confidence || {}), LV = (CFG.levels_oos || {})[defn] || [];
-  var D = TRADE.dates, R = TRADE.ret, G = TRADE.gap, N = D.length;
-  var from = 0, r0 = $('tr-range').value;
-  if (r0 === 'near2y') { from = Math.max(0, D.indexOf('2024-12-02')); }
-  if (r0 === 'fresh') { from = Math.max(0, D.indexOf('2025-07-01')); }
+  var M = activeModel(), ST = activeStock(), best = $('tr-version').value,
+      pred = (M.preds || {})[best] || '';
+  var CFG = (M.confidence || {}), LV = (CFG.levels_oos || {})[defn] || [];
+  var D = M.dates || [], R = M.ret || [], G = M.gap || [], N = D.length;
+  var mk = M.range_marks || {}, from = 0, r0 = $('tr-range').value;
+  if (r0 === 'near2y' && mk.near2y) { from = Math.max(0, D.indexOf(mk.near2y)); }
+  if (r0 === 'fresh' && mk.fresh) { from = Math.max(0, D.indexOf(mk.fresh)); }
   // 09:25 成交价：CUM[i]=close(T_i)/close(T_0)，px[i]=CUM[i]×(1+gap[i])
   var px = [], cum0 = 1;
   for (var k = 0; k < N; k++) {
@@ -1103,21 +1170,24 @@ function runBacktest(feedback) {
     return '<div class="st ' + x[3] + '"><div class="lb">' + esc(x[0]) + '</div><div class="vl">' +
       esc(x[1]) + '</div><div class="ex">' + esc(x[2]) + '</div></div>';
   }).join('');
-  $('tr-badge').textContent = best + ' · ' + (r0 === 'all' ? '全部样本外' : r0 === 'near2y' ? '近两年' : '未触碰') +
+  $('tr-badge').textContent = (ST.name || ST.code || '') + ' · ' + (M.short || M.name || '') + ' · ' + best +
+    ' · ' + (r0 === 'all' ? '全部样本外' : r0 === 'near2y' ? '近两年' : '未触碰') +
     (confOn ? ' · 按把握调仓' : ' · 固定仓位');
-  $('tr-desc').textContent = '成交：T+1 09:25 集合竞价开盘价调仓 · 把握度 ' + defn +
+  $('tr-desc').textContent = (M.name || '定制模型') + ' · 成交：T+1 09:25 集合竞价开盘价调仓 · 把握度 ' + defn +
     ' · 仓位表 [' + tab.map(function (x) { return x.toFixed(2); }).join(', ') + ']' +
     ' · 门槛 ' + gate + ' 档 · 佣金 ' + (fee * 10000).toFixed(1) + '‱ ×2 · 印花税 ' +
     (tax * 1000).toFixed(1) + '‰（减仓）· 滑点 ' + (slip * 10000).toFixed(1) + '‱ ×2';
   spTable('tr-detail', ['基准日', '预测方向', '09:25 竞价', '次日涨跌', '把握度', '动作', '当日仓位', '策略净值', '买入持有倍数'], rows);
   trCurve(curve, bhCurve);
   $('tr-verdict').innerHTML = [
-    ['口径', '预测由 2013-01-08 → 2023-12-29 训练池拟合，只在严格样本外 ' + n +
+    ['定制模型', (ST.label || ST.code || '') + ' · ' + (M.name || '—') + ' · ' + (M.desc || '—') +
+      '；当前版本 ' + best + (best === M.final ? '（该模型定稿）' : '（非定稿版本）')],
+    ['口径', '预测由 ' + (M.train_range || '训练池') + ' 训练池拟合，只在严格样本外 ' + n +
       ' 天上回放；09:25 按 gap=open(T+1)/close(T)-1 调仓，价格变动按 close 序列结算，不含 09:30 后数据'],
     ['把握度构造', '5 档，边界只取训练池内 20/40/60/80 分位；依据全部由 09:25 盘前信息构造，' +
       'ST 股不能融券做空，空仓时判跌不产生交易'],
     ['交易执行层迭代', (function () {
-      var s = TRADE.confidence || {};
+      var s = M.confidence || {};
       if (!s.selection) return '尚未导出把握度策略结果';
       return Number(s.selection.grid_n || 0) + ' 组执行参数在训练池 5 折 walk-forward 上按 ' +
         'log(终值) − 0.5×最大回撤选优；定稿候选逐段门禁 ' +
@@ -1128,7 +1198,7 @@ function runBacktest(feedback) {
         Number(s.oos.buy_hold + 1).toFixed(4) + '），置换 p=' + Number(s.permute.p).toFixed(4);
     })()],
     ['逐档规律', (function () {
-      var s = TRADE.confidence || {}, b = s.by_level || [];
+      var s = M.confidence || {}, b = s.by_level || [];
       if (!b.length) return '—';
       return b.map(function (x) { return x.level + ' 档 n=' + x.n + ' 命中 ' + pct(x.hit_rate); }).join('；');
     })()],
@@ -1155,6 +1225,9 @@ function boot() {
     b.onclick = function () { switchTab(b.getAttribute('data-tab')); };
   });
   $('tr-run').onclick = function () { runBacktest(true); };
+  $('tr-ticket').onchange = function () { renderTradeSelectors('ticket'); runBacktest(true); };
+  $('tr-model').onchange = function () { renderTradeSelectors('model'); runBacktest(true); };
+  $('tr-version').onchange = function () { runBacktest(true); };
   $('tr-reset').onclick = function () {
     ['tr-capital:100000', 'tr-pos:100', 'tr-buy:up', 'tr-gapfilter:10', 'tr-limit:0',
      'tr-conf-on:1', 'tr-conf-def:peer_agree', 'tr-conf-shape:linear', 'tr-conf-lo:0.25',
@@ -1162,7 +1235,7 @@ function boot() {
      'tr-bigline:2', 'tr-range:all'].forEach(function (s) {
       var q = s.split(':'); $(q[0]).value = q[1];
     });
-    $('tr-version').value = 'cmb|ABD';
+    renderTradeSelectors('init');
     runBacktest(true);
   };
   $('run').onclick = function () { run(true); };
