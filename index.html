@@ -173,6 +173,10 @@ main{min-width:0}
   font-weight:600;font-size:12.5px;margin:14px 0 7px}
 .detail-head #tr-detail-scope{font-weight:400;font-size:11.5px;color:var(--sub);margin-left:6px}
 .detail-head select{border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:11.5px}
+.detail-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.detail-ctl button{padding:3px 9px;font-size:12px;line-height:1.4}
+.detail-ctl button:disabled{opacity:.4;cursor:not-allowed}
+.detail-ctl #tr-detail-page{font-size:11.5px;font-weight:600;color:var(--accent);min-width:54px;text-align:center}
 #tr-chart{border:1px solid var(--line);border-radius:10px;padding:10px 8px 6px;background:#fff}
 @media(max-width:1250px){.trade-layout{grid-template-columns:1fr}}
 .quick button{font-size:11px;padding:5px 9px;white-space:nowrap}
@@ -398,8 +402,18 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
         <div class="next-card" id="tr-next"></div>
         <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">资金曲线（策略 vs 买入持有）</div>
         <div id="tr-chart"></div>
-        <div class="detail-head"><span>逐日成交明细 <span id="tr-detail-scope">前 60 行</span></span>
-          <select id="tr-detail-view"><option value="head">前 60 行</option><option value="tail">末尾 60 行</option></select></div>
+        <div class="detail-head"><span>逐日成交明细 <span id="tr-detail-scope">—</span></span>
+          <div class="detail-ctl">
+            <select id="tr-detail-size"><option value="20" selected>20 条/页</option>
+              <option value="50">50 条/页</option><option value="100">100 条/页</option></select>
+            <select id="tr-detail-order"><option value="asc" selected>正序</option>
+              <option value="desc">倒序</option></select>
+            <button type="button" id="tr-detail-first" title="首页">«</button>
+            <button type="button" id="tr-detail-prev" title="上一页">‹</button>
+            <span id="tr-detail-page">1 / 1</span>
+            <button type="button" id="tr-detail-next" title="下一页">›</button>
+            <button type="button" id="tr-detail-last" title="末页">»</button>
+          </div></div>
         <div class="scroll trade-detail-scroll"><table id="tr-detail"></table></div>
       </div>
      </div>
@@ -1339,20 +1353,42 @@ function initTradeTab() {
   /* 数据可能晚于 boot 注入，注入后若交易台已显示且结果为空则补跑一次 */
   if (TRADE_READY && !$('tab-trade').hidden && !$('tr-stats').children.length) runBacktest(false);
 }
-/* 逐日成交明细：前 60 / 末尾 60 行切换，标题写清当前显示范围与日期，避免把样例行当期末 */
-var LAST_DETAIL = null, LAST_T1_BLOCK = 0;
+/* 逐日成交明细分页：全部交易记录可查；默认 20 条/页，可切 20/50/100；
+   可正序/倒序，可自由翻页；标题写清本页范围与全时段天数。*/
+var LAST_DETAIL = null, LAST_T1_BLOCK = 0, DETAIL_PAGE = 1;
 var DETAIL_HEAD = ['基准日', '预测方向', '09:25 竞价', '次日涨跌', '把握度', '动作',
   '买入股价', '卖出股价', '股数(100股/手)', '成交金额(元)', '佣金(元)', '印花税(元)', '滑点(元)', '判断',
   '当日仓位', '当前总资产(元)', '当前总盈亏(元)'];
-function renderTradeDetail(rows, t1Blocked) {
+function detailPages() {
+  var n = LAST_DETAIL ? LAST_DETAIL.length : 0;
+  return Math.max(1, Math.ceil(n / (Number($('tr-detail-size').value) || 20)));
+}
+function renderTradeDetail(rows, t1Blocked, reset) {
   LAST_DETAIL = rows; LAST_T1_BLOCK = t1Blocked || 0;
-  var mode = $('tr-detail-view').value || 'head';
-  var v = mode === 'tail' ? rows.slice(-60) : rows.slice(0, 60);
+  if (reset) DETAIL_PAGE = 1;
+  var size = Number($('tr-detail-size').value) || 20;
+  var pages = detailPages();
+  DETAIL_PAGE = Math.max(1, Math.min(pages, DETAIL_PAGE));
+  var seq = $('tr-detail-order').value === 'desc' ? rows.slice().reverse() : rows;
+  var st = (DETAIL_PAGE - 1) * size, v = seq.slice(st, st + size);
   spTable('tr-detail', DETAIL_HEAD, v);
   $('tr-detail').setAttribute('data-t1-block', LAST_T1_BLOCK);
-  $('tr-detail-scope').textContent = (mode === 'tail' ? '末尾 ' : '前 ') + v.length + ' 行 · ' +
-    (v.length ? v[0][0] + ' → ' + v[v.length - 1][0] : '—') +
+  $('tr-detail-page').textContent = DETAIL_PAGE + ' / ' + pages;
+  $('tr-detail-scope').textContent = '第 ' + DETAIL_PAGE + '/' + pages + ' 页 · 本页 ' + v.length +
+    ' 条 · ' + (v.length ? v[0][0] + ' → ' + v[v.length - 1][0] : '—') +
+    ' · ' + ($('tr-detail-order').value === 'desc' ? '倒序' : '正序') +
     ' · 全时段共 ' + rows.length + ' 个交易日';
+  $('tr-detail-first').disabled = $('tr-detail-prev').disabled = DETAIL_PAGE <= 1;
+  $('tr-detail-next').disabled = $('tr-detail-last').disabled = DETAIL_PAGE >= pages;
+}
+function detailGo(where) {
+  var pages = detailPages();
+  if (where === 'first') DETAIL_PAGE = 1;
+  if (where === 'prev') DETAIL_PAGE--;
+  if (where === 'next') DETAIL_PAGE++;
+  if (where === 'last') DETAIL_PAGE = pages;
+  DETAIL_PAGE = Math.max(1, Math.min(pages, DETAIL_PAGE));
+  if (LAST_DETAIL) renderTradeDetail(LAST_DETAIL, LAST_T1_BLOCK);
 }
 function trCurve(curve, bhCurve, P) {
   var W = 680, H = 244, padL = 44, padR = 14, padT = 16, padB = 36;
@@ -1675,7 +1711,7 @@ function runBacktest(feedback) {
     ' · 仓位表 [' + tab.map(function (x) { return x.toFixed(2); }).join(', ') + ']' +
     ' · 门槛 ' + gate + ' 档 · 佣金 ' + (fee * 10000).toFixed(1) + '‱ ×2 · 印花税 ' +
     (tax * 1000).toFixed(1) + '‰（减仓）· 滑点 ' + (slip * 10000).toFixed(1) + '‱ ×2';
-  renderTradeDetail(rows, t1Blocked);
+  renderTradeDetail(rows, t1Blocked, true);
   trCurve(curve, bhCurve, P);
   $('tr-period-note').textContent = '生效时段：' + P.start + ' → ' + P.end + ' · 共 ' + P.n +
     ' 个交易日 · 期末 ' + (equity / 10000).toFixed(2) + '万 / 收益 ' + pct(total);
@@ -1722,9 +1758,12 @@ function boot() {
     if (e.target && e.target.id === 'tr-strategy-date') setStrategyDate(e.target.value);
   });
   $('vault-update').onclick = updateVault;
-  $('tr-detail-view').onchange = function () {
-    if (LAST_DETAIL) renderTradeDetail(LAST_DETAIL, LAST_T1_BLOCK);
-  };
+  ['tr-detail-size', 'tr-detail-order'].forEach(function (id) {
+    $(id).onchange = function () { DETAIL_PAGE = 1; detailGo('first'); };
+  });
+  ['first', 'prev', 'next', 'last'].forEach(function (w) {
+    $('tr-detail-' + w).onclick = function () { detailGo(w); };
+  });
   $('tr-run').onclick = function () { runBacktest(true); };
   $('tr-ticket').onchange = function () { renderTradeSelectors('ticket'); runBacktest(true); };
   $('tr-model').onchange = function () { renderTradeSelectors('model'); runBacktest(true); };
