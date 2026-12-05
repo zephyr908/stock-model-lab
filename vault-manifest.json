@@ -1,0 +1,268 @@
+{
+ "protocol": "history_data_vault_v1",
+ "generated_at": "2026-12-05T18:04:50+08:00",
+ "as_of": "2026-12-04",
+ "root": "stock-lab/data/（manifest.json 总账 + increments/ 增量 + update_log.jsonl 更新日志）",
+ "source_cli": "westock.exe kline / notice list / fund lhb / fund block；腾讯自选股结构化数据，非一手需核实原文",
+ "discipline": "只登记真实文件并解析其真实日期范围与 SHA256，不复制、不推算、不编造行情；补齐的新数据必须由 westock CLI 真实返回，写入 increments/ 后才更新 as_of；若新增交易日会改变样本外划分，只标 pending_rebuild，不静默改动已冻结成绩",
+ "stocks": {
+  "002650": {
+   "code": "002650",
+   "name": "ST加加",
+   "label": "002650 ST加加",
+   "as_of": "2026-12-04",
+   "as_of_source": "backtest/st_jiajia_full_kline.md",
+   "datasets": [
+    {
+     "rows": 3283,
+     "first": "2012-01-06",
+     "last": "2026-12-04",
+     "sha256": "ad24aa51f9d3f37e4127e1ae24d97549a0854528a3423e8c0da9f54bbc4db04b",
+     "bytes": 276412,
+     "kind": "markdown",
+     "name": "全周期日线（前复权）",
+     "file": "backtest/st_jiajia_full_kline.md",
+     "source": "westock kline sz002650 --period day --fq qfq；腾讯自选股结构化数据，非一手需核实原文"
+    },
+    {
+     "rows": 486,
+     "first": "2024-12-04",
+     "last": "2026-12-04",
+     "sha256": "975aa80d24b5e6d67bf0a48609e5251c23985577d7559e4b49e450c0a5c2b804",
+     "bytes": 42034,
+     "kind": "markdown",
+     "name": "近两年前复权日线",
+     "file": "backtest/kline_2y_002650_qfq.md",
+     "source": "westock kline sz002650 --fq qfq --start 2024-12-04 --end 2026-12-04"
+    },
+    {
+     "rows": 486,
+     "first": "2024-12-04",
+     "last": "2026-12-04",
+     "sha256": "975aa80d24b5e6d67bf0a48609e5251c23985577d7559e4b49e450c0a5c2b804",
+     "bytes": 42034,
+     "kind": "markdown",
+     "name": "近两年不复权日线",
+     "file": "backtest/kline_2y_002650.md",
+     "source": "westock kline sz002650 --period day"
+    },
+    {
+     "rows": 1212,
+     "first": "2021-12-06",
+     "last": "2026-12-04",
+     "sha256": "4a4c51709cf69a14ee1243b0ece0ae77001c645da65bdbbb27920881ca4d243f",
+     "bytes": 215603,
+     "kind": "markdown",
+     "name": "资金流",
+     "file": "backtest/st_fundflow_full.md",
+     "source": "westock fund flow；非一手需核实原文"
+    },
+    {
+     "rows": 0,
+     "first": null,
+     "last": null,
+     "sha256": "f87e30d5f46a5f972b42ff54beaea3b198c85a58912cfd386a9a476685f5a5d5",
+     "bytes": 363830,
+     "kind": "markdown",
+     "name": "公告全文",
+     "file": "backtest/st_notice_full.md",
+     "source": "westock notice list sz002650；交易所公告为主"
+    },
+    {
+     "rows": 242,
+     "first": "2024-02-07",
+     "last": "2026-04-16",
+     "sha256": "c0eb36d21fa2d52a4be1336ab6f3b71a8cb7ae1dd04e4843370ff1ca2e0147c9",
+     "bytes": 55783,
+     "kind": "markdown",
+     "name": "龙虎榜",
+     "file": "backtest/st_lhb_full.md",
+     "source": "westock fund lhb sz002650"
+    },
+    {
+     "rows": 7,
+     "first": "2025-03-12",
+     "last": "2025-04-18",
+     "sha256": "b051e5e48bab79848c4b60b0cb054cf97761cc1e32b6debf6ef9334b49e778be",
+     "bytes": 1803,
+     "kind": "markdown",
+     "name": "大宗交易",
+     "file": "backtest/st_block_full.md",
+     "source": "westock fund block sz002650"
+    },
+    {
+     "rows": 272,
+     "first": "2025-10-24",
+     "last": "2026-12-04",
+     "sha256": "ec85d61217b6536f88c172e1532a21f19ba3c82e2d80bb7a1d91bbe516b4bcfb",
+     "bytes": 14367,
+     "kind": "markdown",
+     "name": "筹码分布",
+     "file": "backtest/st_chip_full.md",
+     "source": "westock chip sz002650"
+    },
+    {
+     "rows": 3371,
+     "first": "2013-01-08",
+     "last": "2026-12-04",
+     "sha256": "e791febd7bbfd900c923a789d6bc815e9d736648dda9f7bda41e0a469dcf5489",
+     "bytes": 260620,
+     "kind": "markdown",
+     "name": "ST 板块指数",
+     "file": "backtest/st_sector_full_kline.md",
+     "source": "westock kline pt02003511 --period day"
+    },
+    {
+     "rows": 4879,
+     "first": "2006-05-24",
+     "last": "2026-12-04",
+     "sha256": "1b9dd7f2c7322c2aeb2002a306ba240f3fb31cda2a5732c15df9b118fcddff0d",
+     "bytes": 417847,
+     "kind": "markdown",
+     "name": "酱油同业 · 中炬高新",
+     "file": "backtest/peer_sh600872_full.md",
+     "source": "westock kline sh600872 --fq qfq"
+    },
+    {
+     "rows": 1248,
+     "first": "2018-09-18",
+     "last": "2026-12-04",
+     "sha256": "8a0440eb24c7b7e6977b814d4e8982bad4b53f24c8c235f4d79f7a6eddec2902",
+     "bytes": 112836,
+     "kind": "markdown",
+     "name": "酱油同业 · 海天味业",
+     "file": "backtest/peer_sh603288_full.md",
+     "source": "westock kline sh603288 --fq qfq"
+    },
+    {
+     "rows": 2610,
+     "first": "2016-03-07",
+     "last": "2026-12-04",
+     "sha256": "d28ad8f88fde170977d3bc9faa12859ee8bea863d358c807fca52bc4b7f18924",
+     "bytes": 224444,
+     "kind": "markdown",
+     "name": "酱油同业 · 千禾味业",
+     "file": "backtest/peer_sh603027_full.md",
+     "source": "westock kline sh603027 --fq qfq"
+    },
+    {
+     "rows": 0,
+     "first": null,
+     "last": null,
+     "sha256": "cf3254e8a5606581758a7721aa71108a30f24d2224427d1090d9314e65c2275b",
+     "bytes": 100936,
+     "kind": "markdown",
+     "name": "酱油同业日线合并",
+     "file": "backtest/peer_soy_kline.md",
+     "source": "westock kline 同业合并窗口"
+    },
+    {
+     "rows": 250,
+     "first": "2014-08-13",
+     "last": "2015-08-19",
+     "sha256": "fd528322eb85571ff0fbea4a5cb8bea9c5b09e340dd760e24dafdcaaa50103b2",
+     "bytes": 17906,
+     "kind": "markdown",
+     "name": "国证 2000 风格",
+     "file": "backtest/style_sz399303_full.md",
+     "source": "westock kline sz399303 --period day"
+    },
+    {
+     "rows": null,
+     "first": null,
+     "last": null,
+     "sha256": "322071463f23c9978d857edbd8adfb675b0bb33531d5dd301368d529d737335c",
+     "bytes": 736285,
+     "kind": "binary",
+     "name": "专项全周期特征矩阵",
+     "file": "backtest/st_full_features.npz",
+     "source": "本地由上述真实数据构造，二进制不解析日期"
+    }
+   ]
+  },
+  "002397": {
+   "code": "002397",
+   "name": "梦洁股份",
+   "label": "002397 梦洁股份",
+   "as_of": "2026-12-04",
+   "as_of_source": "backtest/kline_2y_002397.md",
+   "datasets": [
+    {
+     "rows": 486,
+     "first": "2024-12-04",
+     "last": "2026-12-04",
+     "sha256": "9152e9ff669ceee94999afd13c1e2c885818cda1f585edf65ae15f039ca925b7",
+     "bytes": 42383,
+     "kind": "markdown",
+     "name": "近两年日线",
+     "file": "backtest/kline_2y_002397.md",
+     "source": "westock kline sz002397 --period day"
+    }
+   ]
+  },
+  "603027": {
+   "code": "603027",
+   "name": "千禾味业",
+   "label": "603027 千禾味业",
+   "as_of": "2026-12-04",
+   "as_of_source": "backtest/kline_2y_603027.md",
+   "datasets": [
+    {
+     "rows": 486,
+     "first": "2024-12-04",
+     "last": "2026-12-04",
+     "sha256": "544a04b1ff7eef867c7ff45ebd2b98aa4bbf7c6ca873e1c62830ed862f5c390c",
+     "bytes": 42775,
+     "kind": "markdown",
+     "name": "近两年日线",
+     "file": "backtest/kline_2y_603027.md",
+     "source": "westock kline sh603027 --period day"
+    }
+   ]
+  }
+ },
+ "files": 17,
+ "dated_rows": 19318,
+ "update": {
+  "last_checked": "2026-12-05T18:04:50+08:00",
+  "last_result": [
+   {
+    "code": "002650",
+    "as_of_before": "2026-12-04",
+    "as_of_after": "2026-12-04",
+    "window": [
+     "2026-12-05",
+     "2026-12-05"
+    ],
+    "new_days": [],
+    "status": "no_new_trading_day",
+    "cli": "westock kline sz002650 --period day --start 2026-12-05 --end 2026-12-05 --fq qfq"
+   },
+   {
+    "code": "002397",
+    "as_of_before": "2026-12-04",
+    "as_of_after": "2026-12-04",
+    "window": [
+     "2026-12-05",
+     "2026-12-05"
+    ],
+    "new_days": [],
+    "status": "no_new_trading_day",
+    "cli": "westock kline sz002397 --period day --start 2026-12-05 --end 2026-12-05 --fq qfq"
+   },
+   {
+    "code": "603027",
+    "as_of_before": "2026-12-04",
+    "as_of_after": "2026-12-04",
+    "window": [
+     "2026-12-05",
+     "2026-12-05"
+    ],
+    "new_days": [],
+    "status": "no_new_trading_day",
+    "cli": "westock kline sh603027 --period day --start 2026-12-05 --end 2026-12-05 --fq qfq"
+   }
+  ],
+  "pending_rebuild": false
+ }
+}

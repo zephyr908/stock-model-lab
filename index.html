@@ -157,6 +157,15 @@ main{min-width:0}
 .cal-d.sel .pm{background:#fff}
 .cal-d.sel:hover{background:#183f63}
 .cal-legend{font-size:10.5px;color:var(--sub);margin:-3px 0 9px}
+.vault-asof{font-size:20px;font-weight:700;color:var(--accent);letter-spacing:-.4px}
+.vault-sets{max-height:148px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;
+  background:#fff;margin:8px 0;padding:4px 8px}
+.vault-sets .vs{display:flex;justify-content:space-between;gap:8px;font-size:11px;
+  padding:3px 0;border-bottom:1px dashed var(--line)}
+.vault-sets .vs:last-child{border-bottom:0}
+.vault-sets .vs b{color:var(--sub);font-weight:600;white-space:nowrap}
+#vault-update{width:100%;padding:7px 10px;font-size:12.5px}
+.trade-foot{text-align:center;font-size:11px;color:var(--sub);padding:0 24px 26px}
 #tr-chart{border:1px solid var(--line);border-radius:10px;padding:10px 8px 6px;background:#fff}
 @media(max-width:1250px){.trade-layout{grid-template-columns:1fr}}
 .quick button{font-size:11px;padding:5px 9px;white-space:nowrap}
@@ -360,6 +369,15 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
             <input type="number" id="tr-capital" value="100000" min="1000" step="10000"><span class="unit">元</span></div></div>
         </div></div>
       </div>
+      <div class="ctrl-groups" style="grid-template-columns:1fr;margin-top:10px">
+        <div class="cg vault-cg"><div class="h">历史数据仓 <span>所选股票的数据截止日</span></div><div class="body">
+          <div class="pr"><div class="l">数据收集到<small id="vault-sub">真实文件登记</small></div><div class="c">
+            <span class="vault-asof" id="vault-asof">—</span></div></div>
+          <div class="vault-sets" id="vault-sets"></div>
+          <button class="primary" id="vault-update" type="button">更新数据</button>
+          <div class="note" id="vault-note" style="margin:8px 0 0">A股 T+1：当日买入份额次日才可卖</div>
+        </div></div>
+      </div>
       <div class="btnbar"><button class="primary" id="tr-run">运行回测</button>
         <button class="ghost" id="tr-reset">恢复默认</button>
         <span class="note" id="tr-note" style="margin:0"></span></div>
@@ -375,7 +393,6 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
         <div id="tr-chart"></div>
         <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">逐日成交明细（前 60 行 · 左右滑动看全部列）</div>
         <div class="scroll trade-detail-scroll"><table id="tr-detail"></table></div>
-        <div class="note" id="tr-verdict"></div>
       </div>
      </div>
 
@@ -422,6 +439,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
         </div></div>
      </div>
     </div>
+    <div class="trade-foot">历史回放 · 不构成投资建议 · 市场有风险，投资需谨慎</div>
    </div><!-- /tab-trade -->
   </main>
 </div>
@@ -1250,11 +1268,63 @@ function renderTradeSelectors(mode) {
   $('tr-model-note').textContent = M.desc || '当前股票的专属模型';
   $('tr-version-note').textContent = (M.name || '定制模型') + ' 共 ' + vs.length + ' 版冻结预测';
   renderTradeRanges(M);
+  renderVault();
   var total = codes.reduce(function (a, c) { return a + Object.keys(S[c].models || {}).length; }, 0);
   $('tr-scope-warn').textContent = '已接入 ' + codes.length + ' 只股票 / ' + total +
     ' 套定制模型；' + (st.note || '其余标的接入定制模型后会自动出现在「选择股票」里') +
     '。没有真实冻结数据的标的不做占位数据。';
   TRADE_READY = true;
+}
+/* 历史数据仓：按所选股票展示真实数据收集截止日与各数据集覆盖范围，
+   更新按钮登记请求并回查线上总账；真实补数据由本地 update_history.py 执行。*/
+function vaultStock() {
+  var v = TRADE.data_vault || {}, ss = v.stocks || {};
+  var code = $('tr-ticket') && $('tr-ticket').value;
+  return ss[code] || null;
+}
+function renderVault() {
+  var v = TRADE.data_vault || {}, st = vaultStock();
+  if (!st) {
+    $('vault-asof').textContent = '—';
+    $('vault-sub').textContent = '该股票尚未登记历史数据';
+    $('vault-sets').innerHTML = '';
+    $('vault-note').textContent = '没有真实历史数据，不做占位展示';
+    return;
+  }
+  $('vault-asof').textContent = st.as_of || '—';
+  $('vault-sub').textContent = (v.files || 0) + ' 个真实文件 · ' + (v.dated_rows || 0) + ' 条带日期记录';
+  $('vault-sets').innerHTML = (st.datasets || []).map(function (x) {
+    return '<div class="vs"><span>' + esc(x.name) + '</span><b>' +
+      esc(x.last || (x.rows === null ? '二进制' : '—')) +
+      (x.rows === null || x.rows === undefined ? '' : ' · ' + x.rows + ' 行') + '</b></div>';
+  }).join('');
+  $('vault-note').textContent = 'A股 T+1：当日买入份额次日才可卖 · 最近检查 ' +
+    (v.last_checked ? String(v.last_checked).slice(0, 16).replace('T', ' ') : '—');
+}
+function updateVault() {
+  var st = vaultStock(), v = TRADE.data_vault || {};
+  if (!st) return;
+  var key = 'wb_vault_requests', arr = [];
+  try { arr = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { arr = []; }
+  arr.push({ at: new Date().toISOString(), code: st.code, as_of: st.as_of });
+  try { localStorage.setItem(key, JSON.stringify(arr.slice(-50))); } catch (e) { /* 隐私模式忽略 */ }
+  var C = calInfo(), next = '';
+  for (var i = 0; i < C.days.length; i++) {
+    if (C.days[i] > (st.as_of || '') && C.days[i] <= C.max) { next = C.days[i]; break; }
+  }
+  var note = '✓ 已登记更新请求（第 ' + arr.length + ' 次）：' + (st.label || st.code) +
+    ' 截止 ' + st.as_of + '，待补 ' + (next || '无（已到最新交易日）') +
+    '；补齐由 ' + (v.update_command || '本地更新任务') + ' 执行';
+  $('vault-note').textContent = note;
+  fetch('vault-manifest.json' + (location.search || ''), { cache: 'no-store' })
+    .then(function (r) { return r.json(); }).then(function (m) {
+      var sa = ((m.stocks || {})[st.code] || {}).as_of;
+      if (sa && sa > st.as_of) {
+        $('vault-note').textContent = '✓ 数据仓已补齐到 ' + sa + '，刷新页面生效；新增交易日需重新冻结预测';
+      } else if ($('vault-note').textContent === note) {
+        $('vault-note').textContent = note + '；线上总账 ' + (sa || st.as_of) + '，当前无可补交易日';
+      }
+    }).catch(function () { /* 单文件离线版无总账文件，保留请求登记文案 */ });
 }
 function initTradeTab() {
   renderTradeSelectors('init');
@@ -1476,6 +1546,8 @@ function runBacktest(feedback) {
   var equity = cap, peak = cap, maxdd = 0, exposure = 0, turns = 0, flat = 0, bh = cap;
   var curve = [cap], bhCurve = [cap], rows = [], exSum = 0;
   var exBefore = [], eqBefore = [];
+  // A股 T+1：当日买入份额当日锁定，下一交易日才解锁可卖
+  var freeEx = 0, t1Blocked = 0;
   var hit = 0, cnt = 0, bg_n = 0, bg_hit = 0, sm_n = 0, sm_hit = 0;
   for (var i = from; i <= to; i++) {
     var r = R[i], g = G[i], d = Number(pred[i]);
@@ -1508,6 +1580,10 @@ function runBacktest(feedback) {
     } else {
       act = '判平不动';
     }
+    // T+1 守卫：卖出量不得超过上一交易日已解锁的可卖份额，杜绝当天买当天卖
+    if (target < exposure - 1e-9 && exposure - target > freeEx + 1e-9) {
+      target = exposure - freeEx; act = 'T+1 限卖 → ' + pct(target, 0); t1Blocked++;
+    }
     var delta = target - exposure, eqBefore = equity;
     var amt = 0, comm = 0, stamp = 0, slipFee = 0, shares = 0;
     var p0925 = (M.price_0925 || [])[i] || 0;
@@ -1520,6 +1596,8 @@ function runBacktest(feedback) {
       turns++;
     }
     exposure = target; exSum += exposure;
+    // 收盘后当日买入份额解锁，成为下一交易日可卖份额
+    freeEx = Math.max(0, freeEx - (delta < -1e-9 ? -delta : 0)) + (delta > 1e-9 ? delta : 0);
     if (exposure < 1e-9) flat++;
     bh *= 1 + r;
     peak = Math.max(peak, equity); maxdd = Math.max(maxdd, 1 - equity / peak);
@@ -1530,7 +1608,7 @@ function runBacktest(feedback) {
       (delta > 1e-9 ? '+' : delta < -1e-9 ? '−' : '') + String(shares),
       amt.toFixed(0), comm.toFixed(2), stamp.toFixed(2), slipFee.toFixed(2),
       '<span class="jbadge ' + (h ? 'pos' : 'neg') + '">' + (h ? '对' : '错') + '</span>',
-      pct(exposure, 0), (equity / 10000).toFixed(2) + '万', (bh / cap).toFixed(4)]);
+      pct(exposure, 0), equity.toFixed(0)]);
   }
   var n = Math.max(1, P.n), total = equity / cap - 1;
   var annual = Math.pow(Math.max(1e-6, equity / cap), 252 / n) - 1;
@@ -1561,40 +1639,11 @@ function runBacktest(feedback) {
     (tax * 1000).toFixed(1) + '‰（减仓）· 滑点 ' + (slip * 10000).toFixed(1) + '‱ ×2';
   spTable('tr-detail', ['基准日', '预测方向', '09:25 竞价', '次日涨跌', '把握度', '动作',
     '买入股价', '卖出股价', '股数(100股/手)', '成交金额(元)', '佣金(元)', '印花税(元)', '滑点(元)', '判断',
-    '当日仓位', '策略净值', '买入持有倍数'], rows);
+      '当日仓位', '当前总资产(元)'], rows);
+  $('tr-detail').setAttribute('data-t1-block', t1Blocked);
   trCurve(curve, bhCurve, P);
   $('tr-period-note').textContent = '生效时段：' + P.start + ' → ' + P.end + ' · 共 ' + P.n +
     ' 个交易日 · 期末 ' + (equity / 10000).toFixed(2) + '万 / 收益 ' + pct(total);
-  $('tr-verdict').innerHTML = [
-    ['定制模型', (ST.label || ST.code || '') + ' · ' + (M.name || '—') + ' · ' + (M.desc || '—') +
-      '；当前版本 ' + best + (best === M.final ? '（该模型定稿）' : '（非定稿版本）')],
-    ['结果屏蔽', '预测串在样本外结果数据装载之前已冻结（SHA ' + String(M.pred_freeze_sha || '').slice(0, 12) +
-      '…）；浏览器端不含预测函数，只按冻结串机械成交；每次计算预期收益前先跑准入校验，' +
-      '不允许先看结果再改预测；仓位与时段参数只在训练池选、在已冻结预测上回放'],
-    ['口径', '预测由 ' + (M.train_range || '训练池') + ' 训练池拟合，只在严格样本外回放；当前模拟时段 ' +
-      P.start + ' → ' + P.end + ' 共 ' + n + ' 个交易日，收益、回撤、三项胜率、逐档统计均只统计该时段；' +
-      '09:25 按 gap=open(T+1)/close(T)-1 调仓，价格变动按 close 序列结算，不含 09:30 后数据'],
-    ['把握度构造', '5 档，边界只取训练池内 20/40/60/80 分位；依据全部由 09:25 盘前信息构造，' +
-      'ST 股不能融券做空，空仓时判跌不产生交易'],
-    ['交易执行层迭代', (function () {
-      var s = M.confidence || {};
-      if (!s.selection) return '尚未导出把握度策略结果';
-      return Number(s.selection.grid_n || 0) + ' 组执行参数在训练池 5 折 walk-forward 上按 ' +
-        'log(终值) − 0.5×最大回撤选优；定稿候选逐段门禁 ' +
-        (s.selection.top_stable === undefined ? '—' : s.selection.top_stable + '/5') +
-        '（五折全稳候选 ' + Number(s.selection.stable_n || 0) + ' 个），CV 终值 ' +
-        Number(s.train_cv.final).toFixed(4) + '，样本外单次复核终值 ' +
-        Number(s.oos.final).toFixed(4) + '（上一轮固定仓位 2.0014，买入持有 ' +
-        Number(s.oos.buy_hold + 1).toFixed(4) + '），置换 p=' + Number(s.permute.p).toFixed(4);
-    })()],
-    ['逐档规律', (function () {
-      var s = M.confidence || {}, b = s.by_level || [];
-      if (!b.length) return '—';
-      return b.map(function (x) { return x.level + ' 档 n=' + x.n + ' 命中 ' + pct(x.hit_rate); }).join('；');
-    })()],
-    ['如实标注', '仓位参数只在训练池上选，样本外只做一次复核；置换显著不能外推为未来收益，不承诺「确保收益最大化」'],
-    ['免责声明', '本页为历史回放与参数测试台，不构成投资建议，不产生前向交易信号']
-  ].map(function (x) { return '<div>' + esc(x[0]) + '：' + esc(x[1]) + '</div>'; }).join('');
   renderStrategyCard({ M: M, P: P, D: D, G: G, pred: pred, LV: LV, tab: tab,
     sellFrac: sellFrac, confOn: confOn, gate: gate, buyMode: buyMode, gf: gf,
     limitOn: limitOn, fee: fee, tax: tax, slip: slip, equity: equity, exposure: exposure,
@@ -1637,6 +1686,7 @@ function boot() {
   $('tr-next').addEventListener('change', function (e) {
     if (e.target && e.target.id === 'tr-strategy-date') setStrategyDate(e.target.value);
   });
+  $('vault-update').onclick = updateVault;
   $('tr-run').onclick = function () { runBacktest(true); };
   $('tr-ticket').onchange = function () { renderTradeSelectors('ticket'); runBacktest(true); };
   $('tr-model').onchange = function () { renderTradeSelectors('model'); runBacktest(true); };
