@@ -408,6 +408,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
           <div class="cutoff-chain" id="exec-calib"></div>
           <div class="cutoff-chain" id="drift-risk"></div>
           <div class="cutoff-chain" id="three-problem"></div>
+          <div class="cutoff-chain" id="exec-mode-info"></div>
           <div class="note" id="cutoff-note" style="margin:8px 0 0"></div>
         </div></div>
       </div>
@@ -461,6 +462,9 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
               <option value="step">仅高把握档减仓</option></select></div></div>
         </div></div>
         <div class="cg"><div class="h">交易参数控件 <span>仓位上限与风控</span></div><div class="body">
+          <div class="pr"><div class="l">执行模式<small>盘前信息收集完 → 用户下单的时点链</small></div><div class="c">
+            <select id="tr-exec-mode"><option value="0925" selected>09:25 信息集 · 09:30 下单</option>
+              <option value="0900">09:00 信息集 · 09:15–09:25 挂单</option></select></div></div>
           <div class="pr"><div class="l">仓位上限<small>在把握度仓位上再乘的系数</small></div><div class="c">
             <input type="number" id="tr-pos" value="100" min="10" max="100" step="10"><span class="unit">%</span></div></div>
           <div class="pr"><div class="l">买入条件<small>哪些方向触发买入</small></div><div class="c">
@@ -1434,6 +1438,22 @@ function renderCutoff() {
     $('three-problem').setAttribute('data-q3-changed', Q3.changed_days);
     $('three-problem').setAttribute('data-strategy', Q2.strategy_frozen_eval.trend3_sizing.total_return.toFixed(2));
   }
+  var EM = TRADE.exec_mode;
+  if (EM && EM.results) {
+    var A = EM.results['0925'], Z = EM.results['0900'];
+    $('exec-mode-info').innerHTML = '<b>执行模式 · 盘前信息到买入的自洽路径</b>' +
+      '09:25 模式：信息 09:25 收集完 → ≥5 分钟操作 → 09:30 下单，成交价用开盘价代理；' +
+      '收益 ' + A.total_return.toFixed(2) + '%、三项 ' + A.three_metrics.join(' / ') +
+      '%，涨停/跌停拦截 ' + A.limit_blocked.join('+') + ' 次。<br>' +
+      '09:00 模式：T 日盘后 + 隔夜信息 09:00 收集完 → 09:15–09:25 挂集合竞价单 → ' +
+      '09:25 撮合成交（成交价 = 开盘价，完全自洽）；收益 ' + Z.total_return.toFixed(2) +
+      '%、三项 ' + Z.three_metrics.join(' / ') + '%，拦截 ' + Z.limit_blocked.join('+') + ' 次。<br>' +
+      '<b>永远生效：开盘涨停不能买入、跌停无法卖出</b>（收益层守卫，不改冻结串与三项胜率）。' +
+      '否决：成交价改 VWAP/收盘价会造成信号与结算错配一天，虚高 184.15%/269.54%，不作为可执行模式。';
+    $('exec-mode-info').setAttribute('data-0900-ret', Z.total_return.toFixed(2));
+    $('exec-mode-info').setAttribute('data-guard', A.limit_blocked[0] > 0 && A.limit_blocked[1] > 0 &&
+      Z.limit_blocked[0] > 0 && Z.limit_blocked[1] > 0 ? '1' : '0');
+  }
   $('cutoff-note').textContent = '09:00 信息集大波动 ' + (B.big.rate * 100).toFixed(2) +
     '% vs 常数跌基线 ' + (B.big.const_down_baseline * 100).toFixed(2) + '%（置换对照 ' +
     (P.cutoff_0900.big * 100).toFixed(2) + '%），基本无判别力；' +
@@ -1838,10 +1858,14 @@ function runBacktest(feedback) {
   $('tr-badge').textContent = (ST.name || ST.code || '') + ' · ' + (M.short || M.name || '') + ' · ' + best +
     ' · ' + P.label + ' ' + P.start + '→' + P.end +
     (confOn ? ' · 按把握调仓' : ' · 固定仓位');
+  var mode = $('tr-exec-mode').value;
+  var chain = mode === '0900'
+    ? '盘前信息 09:00 收集完（T 日盘后 + 隔夜）→ 09:15–09:25 挂集合竞价单 → 09:25 撮合成交 · 成交价 = 开盘价 · 盘前涨停无法买入 / 跌停无法卖出'
+    : '盘前信息 09:25 收集完 → 操作 ' + latency + ' 分钟 → ' + orderAt +
+      ' 下单成交（09:30 后）· 收益计算时点 09:30 后 · 成交价用 09:25 开盘价代理' +
+      '（无 09:30 后分时/真实成交价）';
   $('tr-desc').textContent = (M.name || '定制模型') + ' · 模拟时段 ' + P.start + ' → ' + P.end +
-    '（' + P.n + ' 个交易日） · 盘前信息 09:25 收集完 → 操作 ' + latency + ' 分钟 → ' + orderAt +
-    ' 下单成交（09:30 后）· 收益计算时点 09:30 后 · 成交价用 09:25 开盘价代理' +
-    '（无 09:30 后分时/真实成交价）· 窗口滑点 ×' +
+    '（' + P.n + ' 个交易日） · ' + chain + ' · 窗口滑点 ×' +
     (latency / 5).toFixed(1) + ' · 把握度 ' + defn +
     ' · 仓位表 [' + tab.map(function (x) { return x.toFixed(2); }).join(', ') + ']' +
     ' · 门槛 ' + gate + ' 档 · 佣金 ' + (fee * 10000).toFixed(1) + '‱ ×2 · 印花税 ' +
@@ -1900,6 +1924,11 @@ function boot() {
     $('tr-detail-' + w).onclick = function () { detailGo(w); };
   });
   $('tr-latency').onchange = function () { runBacktest(true); };
+  $('tr-exec-mode').onchange = function () {
+    var m = activeModel(), v = $('tr-exec-mode').value === '0900' ? 'cutoff_0900' : (m.final || '');
+    if ((m.preds || {})[v]) $('tr-version').value = v;
+    runBacktest(true);
+  };
   $('tr-run').onclick = function () { runBacktest(true); };
   $('tr-ticket').onchange = function () { renderTradeSelectors('ticket'); runBacktest(true); };
   $('tr-model').onchange = function () { renderTradeSelectors('model'); runBacktest(true); };
@@ -1915,6 +1944,7 @@ function boot() {
   $('tr-reset').onclick = function () {
     TRADE_QUICK = ''; STRATEGY_DATE = ''; CAL_MONTH = '';
     ['tr-capital:100000', 'tr-pos:100', 'tr-buy:up', 'tr-gapfilter:10', 'tr-limit:1', 'tr-latency:5',
+     'tr-exec-mode:0925',
      'tr-conf-on:1', 'tr-conf-def:peer_agree', 'tr-conf-shape:linear', 'tr-conf-lo:0.25',
      'tr-conf-gate:0', 'tr-conf-sell:linear', 'tr-fee:2.5', 'tr-tax:1', 'tr-slip:2',
      'tr-bigline:2', 'tr-range:all'].forEach(function (s) {
