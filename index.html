@@ -101,6 +101,8 @@ main{min-width:0}
 .trade-layout{display:grid;grid-template-columns:300px minmax(0,1fr) 300px;gap:12px;align-items:start}
 .trade-col{display:flex;flex-direction:column;gap:12px;min-width:0}
 .trade-head{margin-bottom:12px}
+.trade-head-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.trade-head-top h2{margin:0}
 .trade-mid .card,.trade-left .cg,.trade-right .cg{min-width:0}
 .period-cg{border:1.5px solid var(--accent)!important}
 .tl-wrap{position:relative;height:36px;margin:12px 6px 4px}
@@ -177,7 +179,7 @@ main{min-width:0}
   padding:3px 0;border-bottom:1px dashed var(--line)}
 .vault-sets .vs:last-child{border-bottom:0}
 .vault-sets .vs b{color:var(--sub);font-weight:600;white-space:nowrap}
-#vault-update{width:100%;padding:7px 10px;font-size:12.5px}
+#vault-update{padding:7px 14px;font-size:12.5px;white-space:nowrap}
 .trade-foot{text-align:center;font-size:11px;color:var(--sub);padding:0 24px 26px}
 .detail-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;
   font-weight:600;font-size:12.5px;margin:14px 0 7px}
@@ -352,7 +354,8 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
 
    <div id="tab-trade">
     <div class="card trade-head">
-      <h2>模拟交易台 · 按定制模型的冻结预测机械买卖 <span class="badge gold">独立标签页</span></h2>
+      <div class="trade-head-top"><h2>模拟交易台 · 按定制模型的冻结预测机械买卖 <span class="badge gold">独立标签页</span></h2>
+        <button class="primary" id="vault-update" type="button" data-tip="所有已添加股票 × 所有能拉的数据源补到最新进度；每天 09:25 自动拉一次，点击也会登记一次全量补齐请求">更新数据</button></div>
       <div class="desc tip-only">每只股票可选自己的定制模型，模型内再选版本。预测由训练池拟合、只在严格样本外回放；
         每天 09:25 拿到方向后按集合竞价开盘价调仓，按「判断把握度」决定买多少 / 减多少仓。
         默认参数来自训练池 5 折 walk-forward 选出的 5/5 逐段门禁候选。这里是历史回放，不是前向交易信号。</div>
@@ -395,7 +398,6 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
           <div class="pr"><div class="l" data-tip="真实文件登记">数据收集到<small class="tip-only" id="vault-sub">真实文件登记</small></div><div class="c">
             <span class="vault-asof" id="vault-asof">—</span></div></div>
           <div class="vault-sets" id="vault-sets"></div>
-          <button class="primary" id="vault-update" type="button">更新数据</button>
           <div class="note tip-only" id="vault-note" style="margin:8px 0 0">A股 T+1：当日买入份额次日才可卖</div>
         </div></div>
       </div>
@@ -1314,8 +1316,9 @@ function renderTradeSelectors(mode) {
     '。没有真实冻结数据的标的不做占位数据。';
   TRADE_READY = true;
 }
-/* 历史数据仓：按所选股票展示真实数据收集截止日与各数据集覆盖范围，
-   更新按钮登记请求并回查线上总账；真实补数据由本地 update_history.py 执行。*/
+/* 历史数据仓：按所选股票展示真实数据收集截止日、各数据集与全跨度仓覆盖范围；
+   标题处的更新按钮登记「所有股票×所有源」全量补齐请求并回查线上总账，
+   真实补数据由本地 update_all_data.py 与每天 09:25 定时任务执行。*/
 function vaultStock() {
   var v = TRADE.data_vault || {}, ss = v.stocks || {};
   var code = $('tr-ticket') && $('tr-ticket').value;
@@ -1337,36 +1340,49 @@ function renderVault() {
       esc(x.last || (x.rows === null ? '二进制' : '—')) +
       (x.rows === null || x.rows === undefined ? '' : ' · ' + x.rows + ' 行') + '</b></div>';
   });
-  var MV = TRADE.minute_vault;
-  if (MV && MV.coverage) {
+  var MV = TRADE.minute_vault, code = $('tr-ticket').value;
+  var PC = MV && MV.per_code && MV.per_code[code] ? MV.per_code[code] : null;
+  var A = PC ? PC.minute : (MV ? MV.minute : null), B = PC ? PC.m5 : (MV ? MV.m5 : null);
+  var COV = PC ? PC.coverage : (MV ? MV.coverage : null);
+  if (A && B) {
     sets.push('<div class="vs"><span>逐分钟价（近 5 日可得，append-only 累积）</span><b>' +
-      esc(MV.minute.last || '—') + ' · ' + MV.minute.rows + ' 行 / ' + MV.minute.trading_days + ' 天</b></div>');
+      esc(A.last || '—') + ' · ' + A.rows + ' 行 / ' + A.trading_days + ' 天</b></div>');
     sets.push('<div class="vs"><span>5 分钟 K（近 1 月可得，append-only 累积）</span><b>' +
-      esc(MV.m5.last || '—') + ' · ' + MV.m5.rows + ' 根 / ' + MV.m5.trading_days + ' 天</b></div>');
+      esc(B.last || '—') + ' · ' + B.rows + ' 根 / ' + B.trading_days + ' 天</b></div>');
+  }
+  var FV = TRADE.full_vault;
+  if (FV && FV.per_code && FV.per_code[code]) {
+    sets.push('<div class="vs"><span>全跨度数据仓（' + FV.sources.length + ' 源 · 能拉多长拉多长）</span><b>' +
+      FV.per_code[code].rows + ' 行 / ' + Object.keys(FV.per_code[code].source_rows).length + ' 源</b></div>');
   }
   $('vault-sets').innerHTML = sets.join('');
   $('vault-note').textContent = 'A股 T+1：当日买入份额次日才可卖 · 分钟仓已积累 ' +
-    (MV && MV.coverage ? MV.coverage.trading_days : 0) + ' 个交易日（' +
-    (MV && MV.coverage ? esc(MV.coverage.first || '—') + '→' + esc(MV.coverage.last || '—') : '—') +
-    '，每次更新 append-only 去重追加）· 仍缺：逐笔成交 / 09:15–09:25 竞价明细 / 盘口队列 / 真实委托回报 · 最近检查 ' +
+    (COV ? COV.trading_days : 0) + ' 个交易日（' +
+    (COV ? esc(COV.first || '—') + '→' + esc(COV.last || '—') : '—') +
+    '，每次更新 append-only 去重追加）· 当日逐笔 / 09:15–09:25 竞价明细 / 五档盘口快照可拿但无历史，' +
+    '盘口队列与委托回报不可得 · 最近检查 ' +
     (v.last_checked ? String(v.last_checked).slice(0, 16).replace('T', ' ') : '—');
-  $('vault-sets').setAttribute('data-minute-days', MV && MV.coverage ? MV.coverage.trading_days : 0);
-  $('vault-note').setAttribute('data-minute-vault', MV && MV.coverage ? '1' : '0');
+  $('vault-sets').setAttribute('data-minute-days', COV ? COV.trading_days : 0);
+  $('vault-note').setAttribute('data-minute-vault', COV ? '1' : '0');
+  $('vault-sets').setAttribute('data-full-vault', FV && FV.per_code && FV.per_code[code] ? '1' : '0');
 }
 function updateVault() {
-  var st = vaultStock(), v = TRADE.data_vault || {};
-  if (!st) return;
+  var st = vaultStock(), v = TRADE.data_vault || {}, FV = TRADE.full_vault || {};
+  var codes = Object.keys(v.stocks || {});
+  if (!st || !codes.length) return;
   var key = 'wb_vault_requests', arr = [];
   try { arr = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { arr = []; }
-  arr.push({ at: new Date().toISOString(), code: st.code, as_of: st.as_of });
+  arr.push({ at: new Date().toISOString(), scope: 'all', codes: codes,
+             sources: FV.sources || [], as_of: st.as_of });
   try { localStorage.setItem(key, JSON.stringify(arr.slice(-50))); } catch (e) { /* 隐私模式忽略 */ }
   var C = calInfo(), next = '';
   for (var i = 0; i < C.days.length; i++) {
     if (C.days[i] > (st.as_of || '') && C.days[i] <= C.max) { next = C.days[i]; break; }
   }
-  var note = '✓ 已登记更新请求（第 ' + arr.length + ' 次）：' + (st.label || st.code) +
-    ' 截止 ' + st.as_of + '，待补 ' + (next || '无（已到最新交易日）') +
-    '；补齐由 ' + (v.update_command || '本地更新任务') + ' 执行';
+  var note = '✓ 已登记更新请求（全量补齐，第 ' + arr.length + ' 次）：' + codes.length +
+    ' 只已添加股票 × ' + (FV.sources || []).length + ' 个数据源全部补到最新（' +
+    (st.label || st.code) + ' 截止 ' + st.as_of + '，待补 ' + (next || '无（已到最新交易日）') +
+    '）；由 ' + (FV.update_command || '本地更新任务') + ' 执行，每天 09:25 自动拉一次';
   $('vault-note').textContent = note;
   fetch('vault-manifest.json' + (location.search || ''), { cache: 'no-store' })
     .then(function (r) { return r.json(); }).then(function (m) {
