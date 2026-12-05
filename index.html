@@ -16,8 +16,13 @@
 body{margin:0;background:var(--bg);color:var(--ink);
   font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
 a{color:var(--accent)}
-header{background:linear-gradient(110deg,#183b5b,#2a6491);color:#fff;padding:22px 30px 18px}
-header h1{margin:0;font-size:22px;letter-spacing:.5px;font-weight:650}
+header{background:linear-gradient(110deg,#183b5b,#2a6491);color:#fff;padding:22px 30px 18px;position:relative}
+header h1{margin:0;font-size:22px;letter-spacing:.5px;font-weight:650;padding-right:250px}
+.hdr-lab{position:absolute;top:22px;right:30px;background:rgba(255,255,255,.16);
+  border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:8px;
+  padding:8px 15px;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.hdr-lab:hover{background:rgba(255,255,255,.28);border-color:#fff}
+@media(max-width:820px){header h1{padding-right:0}.hdr-lab{position:static;margin-top:10px}}
 header .sub{margin-top:6px;font-size:12.5px;opacity:.9}
 header .chips{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
 header .chip{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);
@@ -132,6 +137,26 @@ main{min-width:0}
 .next-grid .ni .vl{font-size:16px;font-weight:600;color:var(--ink);margin-top:3px}
 .next-grid .ni.hi .vl{color:var(--up)}
 .next-card .nn{font-size:11px;color:var(--sub);line-height:1.55;margin-top:9px}
+.next-card .nn.warn{color:var(--warn);font-weight:600;font-size:12px}
+.cal-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:9px}
+.cal-bar b{font-size:12.5px;min-width:96px;text-align:center}
+.cal-bar button{padding:4px 10px;font-size:12px;line-height:1.4}
+.cal-bar input[type=date]{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;color:var(--ink)}
+.cal-bar .cal-hint{font-size:11px;color:var(--sub);margin-left:auto}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:10px}
+.cal-grid .cw{font-size:10.5px;color:var(--sub);text-align:center;padding:2px 0}
+.cal-d{position:relative;border:1px solid var(--line);background:#fff;border-radius:7px;
+  padding:5px 2px 7px;font-size:11.5px;line-height:1.25;color:var(--ink);min-height:34px}
+.cal-d:hover{border-color:var(--accent);background:var(--accent-soft)}
+.cal-d .pm{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);
+  width:4px;height:4px;border-radius:50%;background:var(--accent)}
+.cal-d.proj{color:var(--big);border-style:dashed}
+.cal-d.off,.cal-d.out{color:#b9c2cc;background:#f7f9fb;border-color:#edf1f5;cursor:not-allowed;opacity:.55}
+.cal-d.off:hover,.cal-d.out:hover{border-color:#edf1f5;background:#f7f9fb}
+.cal-d.sel{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+.cal-d.sel .pm{background:#fff}
+.cal-d.sel:hover{background:#183f63}
+.cal-legend{font-size:10.5px;color:var(--sub);margin:-3px 0 9px}
 #tr-chart{border:1px solid var(--line);border-radius:10px;padding:10px 8px 6px;background:#fff}
 @media(max-width:1250px){.trade-layout{grid-template-columns:1fr}}
 .quick button{font-size:11px;padding:5px 9px;white-space:nowrap}
@@ -190,8 +215,9 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
 </head>
 <body>
 <header>
-  <h1>A 股预测模型版本实验室 · 参数测试台</h1>
-  <div class="sub">三只标的 · T+1 09:25 盘前信息 · 全覆盖给方向 · 冻结预测 + 机械判分 · 版本可选用测试</div>
+  <h1 id="page-title">A 股模拟交易台 · 定制模型历史回放</h1>
+  <div class="sub" id="page-sub">股票 → 定制模型 → 版本 · T+1 09:25 盘前信息 · 冻结预测 + 机械成交 · 自选时段回放</div>
+  <button class="hdr-lab" id="lab-toggle" type="button">模型实验室 · 版本与参数测试台 →</button>
   <div class="chips" id="hdr-chips"></div>
   <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
     <button id="ver-open" style="background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);
@@ -205,16 +231,16 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
   </div>
 </header>
 <div class="tabs" id="tabs">
-  <button class="tab on" data-tab="lab">模型实验室 · 版本与参数测试台</button>
-  <button class="tab" data-tab="trade">模拟交易台</button>
+  <button class="tab on" data-tab="trade">模拟交易台</button>
+  <button class="tab" data-tab="lab" id="tab-lab-btn" hidden>模型实验室</button>
 </div>
-<div class="km-wrap" id="km-wrap">
+<div class="km-wrap" id="km-wrap" hidden>
   <div class="km-h">重要指标一览 · 当前版本三项胜率 / ST加加专项近两年 / V50 主成绩</div>
   <div class="km-bar" id="key-metrics"></div>
 </div>
 <div class="layout">
   <main>
-   <div id="tab-lab">
+   <div id="tab-lab" hidden>
     <div class="card" id="sel-card"></div>
 
     <div class="card">
@@ -294,7 +320,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
     </div>
    </div><!-- /tab-lab -->
 
-   <div id="tab-trade" hidden>
+   <div id="tab-trade">
     <div class="card trade-head">
       <h2>模拟交易台 · 按定制模型的冻结预测机械买卖 <span class="badge gold">独立标签页</span></h2>
       <div class="desc">每只股票可选自己的定制模型，模型内再选版本。预测由训练池拟合、只在严格样本外回放；
@@ -1044,14 +1070,24 @@ function trNum(id, dflt) {
   var e = $(id), v = e ? parseFloat(e.value) : NaN;
   return isFinite(v) ? v : dflt;
 }
+/* 默认只进模拟交易台：标题右上角按钮才进入模型实验室（用户 2026-12-05 明令）。
+   lab 模式下才出现第二个标签，方便返回；首屏永远只有一个「模拟交易台」标签。*/
 function switchTab(name) {
   $('tab-lab').hidden = name !== 'lab';
   $('tab-trade').hidden = name !== 'trade';
   $('km-wrap').hidden = name !== 'lab';
+  $('tab-lab-btn').hidden = name !== 'lab';
+  $('lab-toggle').textContent = name === 'lab' ? '← 返回模拟交易台' : '模型实验室 · 版本与参数测试台 →';
+  $('page-title').textContent = name === 'lab' ? 'A 股预测模型版本实验室 · 参数测试台'
+    : 'A 股模拟交易台 · 定制模型历史回放';
+  $('page-sub').textContent = name === 'lab'
+    ? '三只标的 · T+1 09:25 盘前信息 · 全覆盖给方向 · 冻结预测 + 机械判分 · 版本可选用测试'
+    : '股票 → 定制模型 → 版本 · T+1 09:25 盘前信息 · 冻结预测 + 机械成交 · 自选时段回放';
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
     b.classList.toggle('on', b.getAttribute('data-tab') === name);
   });
   if (name === 'trade' && TRADE_READY && !$('tr-stats').children.length) runBacktest(false);
+  return false;
 }
 /* 多股票模拟交易台：股票 → 定制模型 → 版本三级联动。
    新股票 / 新定制模型只要在 trade-data.js 的 stocks 下按同一结构追加，三个下拉自动出现。*/
@@ -1220,7 +1256,11 @@ function renderTradeSelectors(mode) {
     '。没有真实冻结数据的标的不做占位数据。';
   TRADE_READY = true;
 }
-function initTradeTab() { renderTradeSelectors('init'); }
+function initTradeTab() {
+  renderTradeSelectors('init');
+  /* 数据可能晚于 boot 注入，注入后若交易台已显示且结果为空则补跑一次 */
+  if (TRADE_READY && !$('tab-trade').hidden && !$('tr-stats').children.length) runBacktest(false);
+}
 function trCurve(curve, bhCurve, P) {
   var W = 680, H = 244, padL = 44, padR = 14, padT = 16, padB = 36;
   var all = curve.concat(bhCurve), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
@@ -1263,19 +1303,94 @@ function trCurve(curve, bhCurve, P) {
     (P ? '<text x="' + (W - padR) + '" y="' + (H - 9) + '" text-anchor="end" font-size="10" fill="var(--sub)">' +
       esc(P.start) + ' → ' + esc(P.end) + '</text>' : '') + '</svg>';
 }
-/* 下一交易日策略：所选模拟时段结束后的第一个交易日（仍在样本外数据池内）。
-   方向取已冻结预测串，价格取 09:25 可得成交价，绝不读该日收益 / 结果。*/
-function renderNextSession(S) {
-  var box = $('tr-next'), D = S.D, j = S.P.to + 1;
-  if (j >= D.length) {
-    box.innerHTML = '<div class="nh">下一交易日策略 <span>已到样本外数据池末端</span></div>' +
-      '<div class="nn">所选时段已覆盖全部可用交易日，数据池内没有后续交易日；本页不产生真实世界的前向交易信号。</div>';
-    return;
+/* 自选交易日策略（用户 2026-12-05 明令）：交易日历里自选一天，非交易日暗掉不可选，
+   最多选到「真实世界当前日期的下一个交易日」（导出日 as_of 之后的第一个交易日）。
+   有盘前信息（冻结预测 + 09:25 可得成交价）就直接生成策略，否则提示无盘前信息。
+   策略计算只读 pred / LV / gap / price_0925 与回放仓位状态，绝不读该日收益或结果。*/
+var STRATEGY_DATE = '', CAL_MONTH = '', LAST_S = null;
+function calInfo() {
+  var days = TRADE.trading_days || [], pm = {}, ds = {}, proj = {}, k;
+  for (k = 0; k < days.length; k++) ds[days[k]] = 1;
+  var pmd = TRADE.premarket_days || [], prj = TRADE.projected_days || [];
+  for (k = 0; k < pmd.length; k++) pm[pmd[k]] = 1;
+  for (k = 0; k < prj.length; k++) proj[prj[k]] = 1;
+  return { days: days, set: ds, pm: pm, proj: proj, pmd: pmd,
+           min: days[0] || '', max: TRADE.strategy_date_max || days[days.length - 1] || '',
+           asOf: TRADE.as_of || '' };
+}
+function defaultStrategyDate(C) {
+  return C.pmd.length ? C.pmd[C.pmd.length - 1] : C.max;
+}
+function calMonthShift(m, delta) {
+  var y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)) - 1 + delta;
+  y += Math.floor(mo / 12); mo = ((mo % 12) + 12) % 12;
+  return y + '-' + ('0' + (mo + 1)).slice(-2);
+}
+function isoDate(y, m, dd) {
+  return y + '-' + ('0' + m).slice(-2) + '-' + ('0' + dd).slice(-2);
+}
+/* 日历 / 日期框共用：非法（非交易日、超上限）一律吸附到不超过上限的最近交易日 */
+function setStrategyDate(v, C) {
+  C = C || calInfo();
+  var sel = v, hint = '';
+  if (!C.set[sel] || sel > C.max) {
+    sel = '';
+    for (var i = C.days.length - 1; i >= 0; i--) {
+      if (C.days[i] <= v && C.days[i] <= C.max) { sel = C.days[i]; break; }
+    }
+    if (!sel) sel = C.max;
+    hint = v + ' 为非交易日或超出最远可选日，已吸附到 ' + sel;
+  }
+  STRATEGY_DATE = sel; CAL_MONTH = sel.slice(0, 7);
+  if (LAST_S) renderStrategyCard(LAST_S);
+  var h = $('cal-hint');
+  if (h) h.textContent = hint || ('最远可选 ' + C.max);
+}
+function renderStrategyCalendar(C) {
+  var m = CAL_MONTH || STRATEGY_DATE.slice(0, 7), y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7));
+  var first = new Date(y, mo - 1, 1), lead = (first.getDay() + 6) % 7;
+  var ndays = new Date(y, mo, 0).getDate(), cells = [], dd;
+  for (dd = 0; dd < lead; dd++) cells.push('<div></div>');
+  for (dd = 1; dd <= ndays; dd++) {
+    var d = isoDate(y, mo, dd), cls = ['cal-d'], dis = '';
+    if (!C.set[d] || d > C.max || d < C.min) { cls.push(d > C.max ? 'out' : 'off'); dis = ' disabled'; }
+    else {
+      if (C.proj[d]) cls.push('proj');
+      if (d === C.max) cls.push('maxday');
+      if (d === STRATEGY_DATE) cls.push('sel');
+    }
+    cells.push('<button type="button" class="' + cls.join(' ') + '" data-d="' + d + '"' + dis +
+      '>' + dd + (C.pm[d] ? '<i class="pm"></i>' : '') + '</button>');
+  }
+  var head = ['一', '二', '三', '四', '五', '六', '日'].map(function (w) {
+    return '<div class="cw">' + w + '</div>';
+  }).join('');
+  return '<div class="cal-bar">' +
+    '<button type="button" data-cal="prev">‹ 上月</button><b>' + y + ' 年 ' + mo + ' 月</b>' +
+    '<button type="button" data-cal="next"' + (calMonthShift(m, 1) > C.max.slice(0, 7) ? ' disabled' : '') + '>下月 ›</button>' +
+    '<label style="font-size:11.5px;color:var(--sub)">自选交易日 <input type="date" id="tr-strategy-date" value="' +
+      STRATEGY_DATE + '" min="' + C.min + '" max="' + C.max + '"></label>' +
+    '<span class="cal-hint" id="cal-hint">最远可选 ' + C.max + '</span></div>' +
+    '<div class="cal-grid">' + head + cells.join('') + '</div>' +
+    '<div class="cal-legend">带蓝点 = 有 09:25 盘前信息（可直接出策略）；虚线橙字 = 日历推算的未来交易日（无盘前信息）；灰色暗掉 = 非交易日 / 超上限，不可选。</div>';
+}
+function renderStrategyBody(S, C) {
+  var sel = STRATEGY_DATE, nd = S.M.next_dates || [], j = nd.indexOf(sel);
+  var note = '方向取已冻结预测串、价格取 T+1 09:25 可得成交价，未使用该日收益或结果；' +
+             '股数按整手 100 股换算。本页是历史回放，不产生真实世界的前向交易信号。';
+  if (j < 0 || C.max < sel) {
+    return '<div class="nn warn">无盘前信息无法给出策略：' + esc(sel) +
+      (C.proj[sel] ? ' 是日历推算的未来交易日' : '') +
+      '，没有对应的 09:25 冻结预测与可得成交价。</div>' +
+      '<div class="nn">数据导出日 ' + esc(C.asOf) + '，最远可选 ' + esc(C.max) +
+      '（当前日期的下一个交易日）。有盘前信息的交易日共 ' + C.pmd.length + ' 天。</div>';
   }
   var d = Number(S.pred[j] === undefined ? 1 : S.pred[j]);
   var q = S.LV[j] === undefined ? 0 : S.LV[j];
   var px = (S.M.price_0925 || [])[j] || 0, gp = S.G[j] || 0;
-  var target = S.exposure, canBuy = true;
+  var cur = S.exBefore[j] === undefined ? S.exposure : S.exBefore[j];
+  var eq = S.eqBefore[j] === undefined ? S.equity : S.eqBefore[j];
+  var target = cur, canBuy = true;
   if (d === 2 || (S.buyMode === 'non_down' && d === 1)) {
     if (S.buyMode === 'up_gap' && Math.abs(gp) > S.gf / 2) canBuy = false;
     if (Math.abs(gp) >= S.gf) canBuy = false;
@@ -1283,26 +1398,35 @@ function renderNextSession(S) {
     target = canBuy && q >= S.gate ? S.tab[q] : 0;
   } else if (d === 0) {
     var frac = q >= S.gate ? (S.confOn ? S.sellFrac[q] : 1) : 0;
-    target = S.exposure * (1 - frac);
+    target = cur * (1 - frac);
   }
-  var delta = target - S.exposure, amt = Math.abs(delta) * S.equity;
+  var delta = target - cur, amt = Math.abs(delta) * eq;
   var shares = px > 0 ? Math.floor(amt / px / 100) * 100 : 0;
   var act = delta > 1e-9 ? '买入' : delta < -1e-9 ? '卖出' : '不动';
   var cost = amt * S.fee + amt * S.slip + (delta < 0 ? amt * S.tax : 0);
   var items = [
-    ['交易日', D[j]], ['冻结方向', DIRS[d]], ['把握档', q + ' 档'],
-    ['当前仓位', pct(S.exposure, 0)], ['目标仓位', pct(target, 0)],
-    ['建议动作', act, 'hi'], ['股数（100 股/手）', String(shares) + ' 股'],
+    ['交易日', sel], ['冻结方向', DIRS[d]], ['把握档', q + ' 档'],
+    ['当前仓位', pct(cur, 0)], ['目标仓位', pct(target, 0)],
+    ['建议动作', act, 'hi'], ['股数（100 股/手）', (delta < -1e-9 ? '−' : '') + String(shares) + ' 股'],
     ['09:25 成交价', px ? px.toFixed(2) + ' 元' : '—'],
     ['成交金额', amt.toFixed(0) + ' 元'], ['预估费用', cost.toFixed(2) + ' 元']
   ];
-  box.innerHTML = '<div class="nh">下一交易日策略 <span>所选时段结束后的第一个交易日 · ' + D[j] + '</span></div>' +
-    '<div class="next-grid">' + items.map(function (x) {
-      return '<div class="ni ' + (x[2] || '') + '"><div class="lb">' + esc(x[0]) + '</div>' +
-        '<div class="vl">' + esc(x[1]) + '</div></div>';
-    }).join('') + '</div>' +
-    '<div class="nn">方向取已冻结预测串、价格取 T+1 09:25 可得成交价，未使用该日收益或结果；' +
-    '股数按整手 100 股换算。本页是历史回放，不产生真实世界的前向交易信号。</div>';
+  return '<div class="next-grid">' + items.map(function (x) {
+    return '<div class="ni ' + (x[2] || '') + '"><div class="lb">' + esc(x[0]) + '</div>' +
+      '<div class="vl">' + esc(x[1]) + '</div></div>';
+  }).join('') + '</div>' +
+    '<div class="nn">' + note + ' 09:25 竞价 ' + pct(gp) +
+    '；当前仓位取所选时段回放中该日调仓前的仓位。</div>';
+}
+function renderStrategyCard(S) {
+  if (!S) return;
+  LAST_S = S;
+  var C = calInfo();
+  if (!STRATEGY_DATE || !C.set[STRATEGY_DATE] || STRATEGY_DATE > C.max) STRATEGY_DATE = defaultStrategyDate(C);
+  if (!CAL_MONTH) CAL_MONTH = STRATEGY_DATE.slice(0, 7);
+  $('tr-next').innerHTML = '<div class="nh">自选交易日策略 <span>点日历选交易日 · 最远 ' +
+    esc(C.max) + '（导出日 ' + esc(C.asOf) + ' 的下一个交易日）</span></div>' +
+    renderStrategyCalendar(C) + renderStrategyBody(S, C);
 }
 /* 结果屏蔽准入：预测串必须在结果数据装载之前冻结并留 SHA；
    网页端没有任何预测函数，只按冻结串做机械成交。校验不过一律拒绝计算预期收益。*/
@@ -1351,6 +1475,7 @@ function runBacktest(feedback) {
   }
   var equity = cap, peak = cap, maxdd = 0, exposure = 0, turns = 0, flat = 0, bh = cap;
   var curve = [cap], bhCurve = [cap], rows = [], exSum = 0;
+  var exBefore = [], eqBefore = [];
   var hit = 0, cnt = 0, bg_n = 0, bg_hit = 0, sm_n = 0, sm_hit = 0;
   for (var i = from; i <= to; i++) {
     var r = R[i], g = G[i], d = Number(pred[i]);
@@ -1359,6 +1484,8 @@ function runBacktest(feedback) {
     if (i > from && isFinite(px[i - 1]) && px[i - 1] > 0) {
       equity *= 1 + exposure * (px[i] / px[i - 1] - 1);
     }
+    // 该日 09:25 调仓前的仓位 / 净值：自选交易日策略用，不含当日结果
+    exBefore[i] = exposure; eqBefore[i] = equity;
     // 三项预测胜率（1% 容错，与专项判分口径一致）
     var h = d === 2 ? (r >= -0.01 ? 1 : 0) : (d === 0 ? (r <= 0.01 ? 1 : 0) : (Math.abs(r) <= 0.005 ? 1 : 0));
     hit += h; cnt++;
@@ -1468,9 +1595,10 @@ function runBacktest(feedback) {
     ['如实标注', '仓位参数只在训练池上选，样本外只做一次复核；置换显著不能外推为未来收益，不承诺「确保收益最大化」'],
     ['免责声明', '本页为历史回放与参数测试台，不构成投资建议，不产生前向交易信号']
   ].map(function (x) { return '<div>' + esc(x[0]) + '：' + esc(x[1]) + '</div>'; }).join('');
-  renderNextSession({ M: M, P: P, D: D, G: G, pred: pred, LV: LV, tab: tab,
+  renderStrategyCard({ M: M, P: P, D: D, G: G, pred: pred, LV: LV, tab: tab,
     sellFrac: sellFrac, confOn: confOn, gate: gate, buyMode: buyMode, gf: gf,
-    limitOn: limitOn, fee: fee, tax: tax, slip: slip, equity: equity, exposure: exposure });
+    limitOn: limitOn, fee: fee, tax: tax, slip: slip, equity: equity, exposure: exposure,
+    exBefore: exBefore, eqBefore: eqBefore });
   if (feedback) {
     $('tr-note').textContent = '✓ ' + new Date().toLocaleTimeString('zh-CN', { hour12: false }) +
       ' 已回测 · ' + P.start + '→' + P.end + ' · 期末 ' + (equity / 10000).toFixed(2) + '万 / 收益 ' + pct(total) +
@@ -1490,6 +1618,25 @@ function boot() {
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
     b.onclick = function () { switchTab(b.getAttribute('data-tab')); };
   });
+  $('lab-toggle').onclick = function () { switchTab($('tab-lab').hidden ? 'lab' : 'trade'); };
+  /* 自选交易日策略：日历格 / 月份按钮 / 日期框，事件委托到卡片容器 */
+  $('tr-next').onclick = function (e) {
+    var b = e.target;
+    while (b && b !== this && !(b.getAttribute && (b.getAttribute('data-d') || b.getAttribute('data-cal')))) {
+      b = b.parentNode;
+    }
+    if (!b || b === this || b.disabled) return;
+    var C = calInfo();
+    if (b.getAttribute('data-cal')) {
+      var m = calMonthShift(CAL_MONTH || STRATEGY_DATE.slice(0, 7), b.getAttribute('data-cal') === 'next' ? 1 : -1);
+      if (m < C.min.slice(0, 7) || m > C.max.slice(0, 7)) return;
+      CAL_MONTH = m;
+      if (LAST_S) renderStrategyCard(LAST_S);
+    } else setStrategyDate(b.getAttribute('data-d'), C);
+  };
+  $('tr-next').addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'tr-strategy-date') setStrategyDate(e.target.value);
+  });
   $('tr-run').onclick = function () { runBacktest(true); };
   $('tr-ticket').onchange = function () { renderTradeSelectors('ticket'); runBacktest(true); };
   $('tr-model').onchange = function () { renderTradeSelectors('model'); runBacktest(true); };
@@ -1503,7 +1650,7 @@ function boot() {
     btn.onclick = function () { tradeQuick(btn.getAttribute('data-q')); };
   });
   $('tr-reset').onclick = function () {
-    TRADE_QUICK = '';
+    TRADE_QUICK = ''; STRATEGY_DATE = ''; CAL_MONTH = '';
     ['tr-capital:100000', 'tr-pos:100', 'tr-buy:up', 'tr-gapfilter:10', 'tr-limit:0',
      'tr-conf-on:1', 'tr-conf-def:peer_agree', 'tr-conf-shape:linear', 'tr-conf-lo:0.25',
      'tr-conf-gate:0', 'tr-conf-sell:linear', 'tr-fee:2.5', 'tr-tax:1', 'tr-slip:2',
@@ -1531,6 +1678,7 @@ function boot() {
       then: { rate: null, bigmove_rate: null }, common: { rate: null, bigmove_rate: null }
     }, null, 2);
   };
+  switchTab('trade');
   $('reg-add').onclick = function () {
     try {
       var o = JSON.parse($('reg-json').value);
