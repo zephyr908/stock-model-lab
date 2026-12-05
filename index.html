@@ -409,6 +409,8 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
           <div class="cutoff-chain" id="drift-risk"></div>
           <div class="cutoff-chain" id="three-problem"></div>
           <div class="cutoff-chain" id="exec-mode-info"></div>
+          <div class="cutoff-chain" id="premarket-attrib"></div>
+          <div class="cutoff-chain" id="exec-window-m5"></div>
           <div class="note" id="cutoff-note" style="margin:8px 0 0"></div>
         </div></div>
       </div>
@@ -1454,7 +1456,58 @@ function renderCutoff() {
     $('exec-mode-info').setAttribute('data-guard', A.limit_blocked[0] > 0 && A.limit_blocked[1] > 0 &&
       Z.limit_blocked[0] > 0 && Z.limit_blocked[1] > 0 ? '1' : '0');
   }
-  $('cutoff-note').textContent = '09:00 信息集大波动 ' + (B.big.rate * 100).toFixed(2) +
+  var PA = TRADE.premarket_attrib;
+  if (PA && PA.three) {
+    var pct = function (x) { return (x * 100).toFixed(2) + '%'; };
+    var T = PA.three, G = PA.gap_bands, SG = PA.sign, CV = PA.coverage, BW = PA.big_wrong;
+    $('premarket-attrib').innerHTML = '<b>错判归因 · 09:25 盘前信息是不是过分依赖</b>' +
+      '总胜率 ' + pct(T.total.win_rate) + ' 已过 70%，不到 70% 的是大波动 ' + pct(T.big.win_rate) +
+      '：错判率 总 ' + pct(T.total.wrong_rate) + ' / 小波动 ' + pct(T.small.wrong_rate) +
+      ' / 大波动 ' + pct(T.big.wrong_rate) + '，错判集中在 ' + T.big.wrong + ' 个大波动日。<br>' +
+      '竞价方向（gap）与当日收益同号 ' + SG.same.n + ' 天胜率 ' + pct(SG.same.win_rate) +
+      '，反号 ' + SG.opposite.n + ' 天只有 ' + pct(SG.opposite.win_rate) +
+      '，gap=0 ' + SG.gap_zero.n + ' 天 ' + pct(SG.gap_zero.win_rate) + '；' +
+      '|gap| 越大错判越少：<1% ' + pct(G['<1%'].wrong_rate) + '、1–2% ' + pct(G['1–2%'].wrong_rate) +
+      '、2–5% ' + pct(G['2–5%'].wrong_rate) + '、≥5% ' + pct(G['>=5%'].wrong_rate) + '。<br>' +
+      'A/B/D 条件覆盖只在 ' + CV.changed_days + ' 天（' + pct(CV.share) + '）改变方向，' +
+      '改动日错判率 ' + pct(CV.changed_wrong_rate) + ' vs 未改动 ' + pct(CV.unchanged_wrong_rate) +
+      '；大波动错判里竞价方向与收益反号 ' + BW.big_wrong_gap_vs_ret_opposite + '/' + BW.big_wrong_n +
+      ' 天，|gap|≥2% 只有 ' + BW.big_wrong_abs_gap_ge_2pct + ' 天。<br>' +
+      '<b>结论：不是过分依赖盘前信息，它反而是主要判别力来源</b>；' +
+      '09:25 信息集只能解释次日方向的一部分，剩余错判要到庄家行为链' +
+      '（筹码/席位/资金/公告语义与价格三线对齐）里找依据。';
+    $('premarket-attrib').setAttribute('data-attrib', '1');
+    $('premarket-attrib').setAttribute('data-big-wrong', pct(T.big.wrong_rate));
+    $('premarket-attrib').setAttribute('data-same-win', pct(SG.same.win_rate));
+    $('premarket-attrib').setAttribute('data-opposite-win', pct(SG.opposite.win_rate));
+  }
+  var M5 = TRADE.exec_window_m5;
+  if (M5 && M5.mechanism) {
+    var pct5 = function (x) { return (x * 100).toFixed(2) + '%'; };
+    var OS = M5.order_stats, AC = M5.anchor_check, DS = M5.data_source, BO = M5.better_operation;
+    $('exec-window-m5').innerHTML = '<b>09:25–09:30 操作窗口 · 能不能操作、怎么准确量化收益</b>' +
+      '09:15–09:25 集合竞价挂单、09:25 撮合；<b>09:25–09:30 交易所不撮合、不处理成交</b>，' +
+      '券商侧可预录申报，报入与成交落在 09:30 连续竞价开始之后。' +
+      '所以这 5 分钟不是「无法操作」，而是无法成交，操作与成交要分开看。<br>' +
+      '<b>更好的操作方式：' + esc(BO.name) + '</b> —— ' + esc(BO.chain) + '；' +
+      '把成交钉在 09:30 开盘，成交价不再依赖 09:30 后某个漂移价，收益计算时点与成交价口径才自洽。<br>' +
+      '近 ' + DS.days + ' 个交易日真实 m5 K（' + esc(DS.day_range[0]) + '→' + esc(DS.day_range[1]) +
+      '、' + DS.bars_total + ' 根）校准：09:30 首根开盘价 = 日线开盘价，' +
+      AC.bar_0935_open.n + '/' + DS.days + ' 天偏差 ' + pct5(AC.bar_0935_open.max_abs_dev) + '；' +
+      '首根 5 分钟 VWAP 相对开盘平均绝对 ' + pct5(AC.bar_0935_vwap.mean_abs_dev) +
+      '、最大 ' + pct5(AC.bar_0935_vwap.max_abs_dev) + '，这就是开盘价代理的误差带。' +
+      '越晚下单偏差越大：10/15/30 分钟平均绝对 ' + pct5(OS['10'].mean_abs_dev) + ' / ' +
+      pct5(OS['15'].mean_abs_dev) + ' / ' + pct5(OS['30'].mean_abs_dev) +
+      '，最大 ' + pct5(OS['30'].max_abs_dev) + '。<br>' +
+      '<b>能准确量化到什么程度</b>：分钟 K 只支持近 1 个月内、分时只给近 5 日，' +
+      '706 天真实成交价不可得，收益层只能用开盘价代理 + 误差带标注（diagnostic_only）；' +
+      '不换 VWAP/收盘价成交价序列，' + esc(BO.unchanged) + '。';
+    $('exec-window-m5').setAttribute('data-m5', '1');
+    $('exec-window-m5').setAttribute('data-0930-dev', pct5(OS['5'].max_abs_dev));
+    $('exec-window-m5').setAttribute('data-vwap-band', pct5(AC.bar_0935_vwap.max_abs_dev));
+    $('exec-window-m5').setAttribute('data-guard', M5.limit_guard.indexOf('涨停无法买入') >= 0 ? '1' : '0');
+  }
+  $('cutoff-note').textContent ='09:00 信息集大波动 ' + (B.big.rate * 100).toFixed(2) +
     '% vs 常数跌基线 ' + (B.big.const_down_baseline * 100).toFixed(2) + '%（置换对照 ' +
     (P.cutoff_0900.big * 100).toFixed(2) + '%），基本无判别力；' +
     '盘前涨停无法买入、盘前跌停无法卖出只约束收益层，不改冻结串与方向判分。' +
