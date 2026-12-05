@@ -106,7 +106,28 @@ code{background:#f1f4f7;padding:1px 5px;border-radius:4px;font-size:11px}
 textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8px;padding:9px;
   font:11.5px/1.5 Consolas,Monaco,monospace;resize:vertical}
 .disclaimer{font-size:11.5px;color:var(--sub);line-height:1.7;padding:14px 24px 30px;text-align:center;max-width:1200px;margin:0 auto}
-@media(max-width:1000px){.layout{grid-template-columns:1fr}aside{position:static;max-height:none}}
+/* 版本选择弹窗 */
+.modal{position:fixed;inset:0;background:rgba(15,25,38,.48);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal[hidden]{display:none}
+.modal-box{background:var(--card);border-radius:12px;width:min(840px,96vw);max-height:84vh;
+  display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(10,25,45,.3)}
+.modal-h{padding:13px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.modal-h b{font-size:14px}.modal-h .note{font-size:11px;color:var(--sub)}
+.modal-box .vlist{overflow-y:auto;padding:12px;display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:8px;align-content:start}
+.modal-box .v{margin-bottom:0}
+/* 顶部重要指标条 */
+.km-wrap{max-width:1680px;margin:16px auto 0;padding:0 24px}
+.km-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:9px}
+.km{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;box-shadow:var(--shadow)}
+.km .lb{font-size:10.5px;color:var(--sub);white-space:nowrap}
+.km .vl{font-size:19px;font-weight:700;letter-spacing:-.4px;line-height:1.3}
+.km .ex{font-size:10px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.km.hi{background:#eef5fb;border-color:#c9ddef}.km.gold{background:#fdf6ea;border-color:#ecd9b6}
+.km-h{font-size:11.5px;color:var(--sub);margin:0 0 7px}
+@keyframes flashcard{0%{box-shadow:0 0 0 2px var(--accent)}100%{box-shadow:var(--shadow)}}
+.card.flash{animation:flashcard .9s ease-out}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}aside{position:static;max-height:none}.km-wrap{padding:0 14px}}
 </style>
 </head>
 <body>
@@ -119,11 +140,19 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
     border:1px solid rgba(255,255,255,.35);border-radius:7px;padding:5px 13px;
     font-size:12px;text-decoration:none">打开长期跟踪看板（含 ST加加专项第十七区）→</a></div>
 </header>
+<div class="km-wrap">
+  <div class="km-h">重要指标一览 · 当前版本三项胜率 / ST加加专项近两年 / V50 主成绩</div>
+  <div class="km-bar" id="key-metrics"></div>
+</div>
 <div class="layout">
   <aside>
     <div class="aside-h"><b>可选版本 <span id="vn"></span></b>
-      <div class="note">每版标注「当时口径总胜率 / 大波动胜率」，点击切换</div></div>
-    <div class="vlist" id="vlist"></div>
+      <div class="note">版本列表收起，点击按钮弹窗选择；每版标注「当时口径总胜率 / 大波动胜率」</div></div>
+    <div style="padding:9px">
+      <button class="ghost" id="ver-open" style="width:100%;text-align:left">
+        当前 <b id="ver-cur" style="color:var(--accent)">—</b> · 点击选择版本 ▾</button>
+      <div class="note" style="margin-top:8px" id="ver-summary"></div>
+    </div>
   </aside>
   <main>
     <div class="card" id="sel-card"></div>
@@ -139,11 +168,12 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
         <label class="ck"><input type="checkbox" class="tk" value="0" checked>002650</label>
         <label class="ck"><input type="checkbox" class="tk" value="1" checked>002397</label>
         <label class="ck"><input type="checkbox" class="tk" value="2" checked>603027</label>
+        <span class="note" id="run-note" style="margin:0"></span>
       </div>
       <div class="note" id="integ"></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="res-card">
       <h2>测试结果 · 总 / 小波动 / 大波动三项胜率 <span class="badge" id="res-badge"></span></h2>
       <div class="desc" id="res-desc"></div>
       <div id="res-warn"></div>
@@ -204,6 +234,17 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
     </div>
   </main>
 </div>
+
+<div class="modal" id="ver-modal" hidden>
+  <div class="modal-box">
+    <div class="modal-h">
+      <b>选择模型版本 <span id="vn2"></span> <span class="note">共 24 版 · 点一版即切换并关闭</span></b>
+      <button class="ghost" id="ver-close">关闭 ✕</button>
+    </div>
+    <div class="vlist" id="vlist"></div>
+  </div>
+</div>
+
 <div class="disclaimer" id="disc"></div>
 
 <!-- 分享链接带 sharecode 时，静态资源同源请求也要带上，避免 403 -->
@@ -478,9 +519,20 @@ function renderVersions() {
         '<span class="tag">seed ' + esc(v.seed || '—') + '</span></div></div>';
   }).join('');
   Array.prototype.forEach.call($('vlist').querySelectorAll('.v'), function (el) {
-    el.onclick = function () { SEL = el.getAttribute('data-id'); renderVersions(); applyVersionParams(); renderSel(); run(); };
+    el.onclick = function () {
+      SEL = el.getAttribute('data-id'); closeVerModal();
+      renderVersions(); applyVersionParams(); renderSel(); run();
+    };
   });
+  var cv = cur(), ct = cv.then || {};
+  $('ver-cur').textContent = cv.id;
+  $('vn2').textContent = '(' + VERS.length + ')';
+  $('ver-summary').textContent = '当前 ' + cv.id + ' · 总 ' + pct(ct.rate) +
+    ' / 小 ' + pct(ct.smallmove_rate) + ' / 大 ' + pct(ct.bigmove_rate) +
+    '；弹窗内共 ' + VERS.length + ' 版可选';
 }
+function openVerModal() { $('ver-modal').hidden = false; }
+function closeVerModal() { $('ver-modal').hidden = true; }
 function cur() { for (var i = 0; i < VERS.length; i++) if (VERS[i].id === SEL) return VERS[i]; return VERS[0]; }
 function renderSel() {
   var v = cur(), t = v.then || {}, c = v.common || {}, f = v.frozen_at || '—';
@@ -613,7 +665,28 @@ function renderDetail(s, p) {
         '<td>' + q.big_n + '</td><td>' + pct(q.big_rate) + '</td></tr>';
     }).join('') + '</tbody>';
 }
-function run() {
+/* 顶部重要指标条：当前版本三项 + ST加加专项近两年三项 + V50 主成绩 */
+var LAST_SIG = '';
+function renderKeyMetrics(s) {
+  var S = window.LAB_SPECIAL || {}, N = S.near2y || {}, MS = (S.final || {}).main_score_120 || {};
+  var cards = [
+    ['当前版本总胜率', pct(s.rate), '相对常数基线 ' + sgn(s.lift), 'hi'],
+    ['当前版本小波动', pct(s.small_rate), s.small_hit + '/' + s.small_n + ' · 基线 ' + pct(s.small_baseline), ''],
+    ['当前版本大波动', pct(s.big_rate), s.big_hit + '/' + s.big_n + ' · 基线 ' + pct(s.big_baseline), 'big'],
+    ['专项近两年总胜率', pct(N.rate), '487 条 · 基线 ' + pct(N.constant_down_baseline), ''],
+    ['专项近两年小波动', pct(N.smallmove_rate), d2(N.smallmove_hit) + '/' + d2(N.smallmove_n), ''],
+    ['专项近两年大波动', pct(N.bigmove_rate), d2(N.bigmove_hit) + '/' + d2(N.bigmove_n) +
+      ' · 基线 ' + pct(N.bigmove_baseline), 'gold'],
+    ['V50 主成绩大波动', pct(MS.bigmove_rate), '120 条随机抽日批次', 'gold']
+  ];
+  $('key-metrics').innerHTML = cards.map(function (x) {
+    return '<div class="km ' + (x[3] === 'hi' ? 'hi' : (x[3] === 'gold' ? 'gold' : '')) + '">' +
+      '<div class="lb">' + esc(x[0]) + '</div><div class="vl">' + esc(x[1]) +
+      '</div><div class="ex">' + esc(x[2]) + '</div></div>';
+  }).join('');
+}
+function d2(v) { return (v === undefined || v === null || v === '') ? '—' : String(v); }
+function run(feedback) {
   readP();
   var v = cur(), p = P;
   var rs = resolveIdx(v, p), idx = rs.idx;
@@ -645,6 +718,19 @@ function run() {
   }).join('');
   renderDetail(s, p);
   renderVerTable();
+  renderKeyMetrics(s);
+  var sig = [v.id, rs.scope, s.n, s.hit, s.rate, s.small_rate, s.big_rate, s.lift].join('|');
+  var changed = sig !== LAST_SIG;
+  LAST_SIG = sig;
+  if (feedback) {
+    var tm = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    $('run-note').textContent = '✓ ' + tm + ' 已重算 · ' +
+      (changed ? '结果已更新' : '参数未变，结果与上次一致（n = ' + s.n + '）');
+    $('run').textContent = '✓ 已重算';
+    var c = $('res-card');
+    c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
+    setTimeout(function () { $('run').textContent = '运行测试'; c.classList.remove('flash'); }, 1400);
+  }
 }
 function renderVerTable() {
   $('ver-tbl').innerHTML = '<thead><tr><th>版本</th><th>规则</th><th>当时口径</th><th>总胜率</th>' +
@@ -791,7 +877,11 @@ function boot() {
   if ($('dash-link')) $('dash-link').href = 'dashboard.html' + (location.search || '');
   renderHeader(); renderVersions(); renderSel(); renderControls(); renderQuery(); renderReg(); renderSpecialLab();
   applyVersionParams(); integrity(); run();
-  $('run').onclick = run;
+  $('run').onclick = function () { run(true); };
+  $('ver-open').onclick = openVerModal;
+  $('ver-close').onclick = closeVerModal;
+  $('ver-modal').onclick = function (e) { if (e.target === $('ver-modal')) closeVerModal(); };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeVerModal(); });
   $('q-run').onclick = query;
   $('reset').onclick = function () { applyVersionParams(); run(); };
   $('recompute').onchange = run;
