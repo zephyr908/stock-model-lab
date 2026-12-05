@@ -411,6 +411,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
           <div class="cutoff-chain" id="exec-mode-info"></div>
           <div class="cutoff-chain" id="premarket-attrib"></div>
           <div class="cutoff-chain" id="exec-window-m5"></div>
+          <div class="cutoff-chain" id="user-action-chain"></div>
           <div class="note" id="cutoff-note" style="margin:8px 0 0"></div>
         </div></div>
       </div>
@@ -1512,6 +1513,18 @@ function renderCutoff() {
     $('exec-window-m5').setAttribute('data-0930-dev', pct5(OS['5'].max_abs_dev));
     $('exec-window-m5').setAttribute('data-vwap-band', pct5(AC.bar_0935_vwap.max_abs_dev));
     $('exec-window-m5').setAttribute('data-guard', M5.limit_guard.indexOf('涨停无法买入') >= 0 ? '1' : '0');
+    var UA = M5.user_action_chain;
+    if (UA) {
+      $('user-action-chain').innerHTML = '<b>落实到用户动作 · 现在到底怎么点</b>' +
+        '<b>「更新数据」按钮不是 09:25 取数生成策略</b>：' + esc(UA.update_button.what) + '；' +
+        esc(UA.update_button.real_update) + '。<br>' +
+        '<b>策略不靠这个按钮生成</b>：' + esc(UA.strategy_source) + '。' +
+        '<b>「09:25 成交价」不是挂单价</b>：' + esc(UA.price_meaning) + '。<br>' +
+        '<b>历史回放里用户实际动作</b>：' + UA.replay_steps.map(function (x) { return esc(x); }).join('；') + '。<br>' +
+        '<b>真实世界当日的缺口</b>：' + esc(UA.realtime_gap) + '。';
+      $('user-action-chain').setAttribute('data-actions', String(UA.replay_steps.length));
+      $('user-action-chain').setAttribute('data-chain', '1');
+    }
   }
   $('cutoff-note').textContent ='09:00 信息集大波动 ' + (B.big.rate * 100).toFixed(2) +
     '% vs 常数跌基线 ' + (B.big.const_down_baseline * 100).toFixed(2) + '%（置换对照 ' +
