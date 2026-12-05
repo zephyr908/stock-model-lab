@@ -406,6 +406,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
           <div id="cutoff-chains"></div>
           <table class="cutoff-metrics" id="cutoff-metrics"></table>
           <div class="cutoff-chain" id="exec-calib"></div>
+          <div class="cutoff-chain" id="drift-risk"></div>
           <div class="note" id="cutoff-note" style="margin:8px 0 0"></div>
         </div></div>
       </div>
@@ -1387,6 +1388,24 @@ function renderCutoff() {
     $('exec-calib').setAttribute('data-0930-dev', pc(g('dev_0930_vs_open').max_abs));
     $('exec-calib').setAttribute('data-1430-dev', pc(g('dev_1430_vs_0930').max_abs));
     $('exec-calib').setAttribute('data-days', sm.trading_days);
+  }
+  var DR = TRADE.open_drift;
+  if (DR && DR.drift) {
+    var f = DR.drift, u = DR.user_scenario, l = DR.limit_open_days, w = DR.win_vs_return;
+    var p2 = function (x) { return (x * 100).toFixed(2) + '%'; };
+    $('drift-risk').innerHTML = '<b>开盘后漂移风险 · 706 天真实日线（全天极值界，不定位分钟）</b>' +
+      '相对 09:25 开盘价，当日盘中最大跌幅中位 ' + p2(f.dn_quantiles['0.5']) +
+      '、最坏 ' + p2(f.dn_worst) + '；跌超 2% ' + f.dn_le_2pct + ' 天（' + p2(f.dn_le_2pct_share) +
+      '）、跌超 5% ' + f.dn_le_5pct + ' 天。<br>' +
+      '涨停开盘后跌超 2% ' + u.limit_up_then_dn2 + ' 天（涨停开盘 ' + l.limit_up_open +
+      ' 天、' + l.limit_up_opened + ' 天打开过，最坏 ' + p2(u.worst_dn_of_limit_up) + '）；' +
+      '高开≥2% 后跌超 2% ' + u.gap2_then_dn2 + '/' + u.gap2_total + ' 天。<br>' +
+      '胜率不受影响（判分看收盘对前收），实际收益受影响（成交价基准会漂）；' +
+      '两个基准差一个 gap，' + p2(w.sign_disagree_share) + ' 的天数符号相反。' +
+      '不能用 low/high 当成交价，精确处理需 706 天分钟数据。';
+    $('drift-risk').setAttribute('data-dn2', f.dn_le_2pct);
+    $('drift-risk').setAttribute('data-scenario', u.limit_up_then_dn2);
+    $('drift-risk').setAttribute('data-sign', p2(w.sign_disagree_share));
   }
   $('cutoff-note').textContent = '09:00 信息集大波动 ' + (B.big.rate * 100).toFixed(2) +
     '% vs 常数跌基线 ' + (B.big.const_down_baseline * 100).toFixed(2) + '%（置换对照 ' +
