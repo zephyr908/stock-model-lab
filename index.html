@@ -405,6 +405,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
             <span class="vault-asof" id="cutoff-now">—</span></div></div>
           <div id="cutoff-chains"></div>
           <table class="cutoff-metrics" id="cutoff-metrics"></table>
+          <div class="cutoff-chain" id="exec-calib"></div>
           <div class="note" id="cutoff-note" style="margin:8px 0 0"></div>
         </div></div>
       </div>
@@ -1369,6 +1370,24 @@ function renderCutoff() {
   $('cutoff-metrics').innerHTML = html + '</tbody>';
   $('cutoff-metrics').setAttribute('data-0900-big', (B.big.rate * 100).toFixed(2));
   var P = C.permutation_control;
+  var E = TRADE.intraday_exec, STS = (E && E.stats) || {}, sm = E && E.sample;
+  if (E && sm) {
+    var pc = function (x) { return (x * 100).toFixed(2) + '%'; };
+    var g = function (k) { return STS[k] || {}; };
+    $('exec-calib').innerHTML = '<b>分时执行校准 · 近 ' + sm.trading_days + ' 日真实分时（' +
+      esc(sm.first) + '→' + esc(sm.last) + '）</b>' +
+      '09:30 首分钟价 = 开盘价，' + g('dev_0930_vs_open').n + '/' + sm.trading_days +
+      ' 天偏差 0.00%，09:30 立即下单用开盘价代理在可得样本内成立（首分钟量极小，大单会推价）；' +
+      '延到 09:35 平均 ' + pc(g('dev_0935_vs_0930').mean_abs) + '、最大 ' + pc(g('dev_0935_vs_0930').max_abs) + '；' +
+      '14:30 相对 09:30 平均 ' + pc(g('dev_1430_vs_0930').mean_abs) + '、最大 ' +
+      pc(g('dev_1430_vs_0930').max_abs) + '（改下午则开盘价代理失效）；' +
+      '收盘 vs 14:30 平均 ' + pc(g('dev_close_vs_1430').mean_abs) + '、最大 ' +
+      pc(g('dev_close_vs_1430').max_abs) + '。706 天回放仍无分时，全周期执行层胜率算不到；' +
+      '方向胜率与下单时点无关。';
+    $('exec-calib').setAttribute('data-0930-dev', pc(g('dev_0930_vs_open').max_abs));
+    $('exec-calib').setAttribute('data-1430-dev', pc(g('dev_1430_vs_0930').max_abs));
+    $('exec-calib').setAttribute('data-days', sm.trading_days);
+  }
   $('cutoff-note').textContent = '09:00 信息集大波动 ' + (B.big.rate * 100).toFixed(2) +
     '% vs 常数跌基线 ' + (B.big.const_down_baseline * 100).toFixed(2) + '%（置换对照 ' +
     (P.cutoff_0900.big * 100).toFixed(2) + '%），基本无判别力；' +
