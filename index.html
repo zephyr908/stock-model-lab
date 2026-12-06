@@ -1602,8 +1602,9 @@ function renderStrategyBody(S, C) {
   }
   var capj = S.capOn && S.CAPS ? S.CAPS[j] : null;
   if (capj !== null && capj !== undefined && target > capj + 1e-9) target = capj;
-  if (S.limitOn && gp >= 0.049 && target > cur + 1e-9) { target = cur; blockedAct = '涨停无法买入'; }
-  if (S.limitOn && gp <= -0.049 && target < cur - 1e-9) { target = cur; blockedAct = '跌停无法卖出'; }
+  var luj = ((S.M.limit_up_open || [])[j] || 0) === 1, ldj = ((S.M.limit_down_open || [])[j] || 0) === 1;  // 坑 EK：真实涨跌停价封板开盘
+  if (S.limitOn && (gp >= 0.049 || luj) && target > cur + 1e-9) { target = cur; blockedAct = '涨停无法买入'; }
+  if (S.limitOn && (gp <= -0.049 || ldj) && target < cur - 1e-9) { target = cur; blockedAct = '跌停无法卖出'; }
   var delta = target - cur, amt = Math.abs(delta) * eq;
   var shares = px > 0 ? Math.floor(amt / px / 100) * 100 : 0;
   var act = blockedAct || (delta > 1e-9 ? '买入' : delta < -1e-9 ? '卖出' : '不动');
@@ -1814,10 +1815,11 @@ function runBacktest(feedback) {
       act = (target < exposure - 1e-9 ? '区间高位压仓 → ' : target > exposure + 1e-9 ? '加仓至上限 ' : '维持上限 ') + pct(target, 0);
     }
     // 盘前涨跌停可执行性：开盘涨停无法买入（只禁加仓、不清仓），跌停无法卖出（只禁减仓）
-    if (limitOn && g >= 0.049 && target > exposure + 1e-9) {
+    var LUi = ((M.limit_up_open || [])[i] || 0) === 1, LDi = ((M.limit_down_open || [])[i] || 0) === 1;  // 坑 EK
+    if (limitOn && (g >= 0.049 || LUi) && target > exposure + 1e-9) {
       target = exposure; act = '涨停无法买入'; limitBlockUp++;
     }
-    if (limitOn && g <= -0.049 && target < exposure - 1e-9) {
+    if (limitOn && (g <= -0.049 || LDi) && target < exposure - 1e-9) {
       target = exposure; act = '跌停无法卖出'; limitBlockDn++;
     }
     // T+1 守卫：卖出量不得超过上一交易日已解锁的可卖份额，杜绝当天买当天卖
