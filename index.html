@@ -467,7 +467,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
           <div class="pr"><div class="l" data-tip="盘前涨停无法买入 · 盘前跌停无法卖出（±5%）">盘前涨跌停约束<small class="tip-only">盘前涨停无法买入 · 盘前跌停无法卖出（±5%）</small></div><div class="c">
             <select id="tr-limit"><option value="1" selected>开启（±5%）</option><option value="0">关闭（旧口径对照）</option></select></div></div>
           <div class="pr"><div class="l" data-tip="上线版 u_cons：资金分两份——日内定稿仓位 + 5 日波段仓位（只有昨天日内仓位≥4 成时波段才上），按两边近 60 天波动分钱，每 5 天调一次；旧上线版 base_cap7：近一年区间高位时压低仓位上限">交易策略<small class="tip-only">上线版 u_cons 组合 / 旧上线版 base_cap7 / 原定稿</small></div><div class="c">
-            <select id="tr-cap"><option value="2" selected>上线版 · 日内+波段共识组合（u_cons）</option><option value="1">旧上线版 · base_cap7 仓位上限</option><option value="0">关闭（原定稿对照）</option></select></div></div>
+            <select id="tr-cap"><option value="2" selected>上线版 · 日内+波段共识组合（u_cons）</option><option value="3">可选对比 · u_cons + 财报披露窗口空仓（uw_zero）</option><option value="4">可选对比 · 竞价只动一半 + 披露窗口空仓（uhw_zero）</option><option value="1">旧上线版 · base_cap7 仓位上限</option><option value="0">关闭（原定稿对照）</option></select></div></div>
           <div class="pr"><div class="l" data-tip="同屏对比：日内定稿（每天 09:25 调仓）与多日波段（持有 3/5 天、区间上沿止盈 / 下沿止损）。波段为观察版，训练池门禁未通过，不改上线策略">多日波段对比<small class="tip-only">同屏对比：日内定稿与多日波段（观察版，不改上线策略）</small></div><div class="c">
             <select id="tr-swing"><option value="1" selected>显示对比</option><option value="0">隐藏</option></select></div></div>
           <div class="pr"><div class="l" data-tip="09:25 盘前信息收集完到下单的最少分钟数">盘前操作窗口<small class="tip-only">09:25 盘前信息收集完到下单的最少分钟数</small></div><div class="c">
@@ -1613,7 +1613,7 @@ function renderStrategyBody(S, C) {
   var items = [
     ['交易日', sel], ['冻结方向', DIRS[d]], ['把握档', q + ' 档'],
     ['当前仓位', pct(cur, 0)], ['目标仓位', pct(target, 0)],
-    ['仓位规则', S.uconsOn ? 'u_cons 组合' : (capj !== null && capj !== undefined) ? '上限 ' + pct(capj, 0) : '不设'],
+    ['仓位规则', S.uconsOn ? (S.utName || 'u_cons') + ' 组合' : (capj !== null && capj !== undefined) ? '上限 ' + pct(capj, 0) : '不设'],
     ['建议动作', act, 'hi'], ['股数（100 股/手）', (delta < -1e-9 ? '−' : '') + String(shares) + ' 股'],
     ['09:25 成交价', px ? px.toFixed(2) + ' 元' : '—'],
     ['成交金额', amt.toFixed(0) + ' 元'], ['预估费用', cost.toFixed(2) + ' 元']
@@ -1768,7 +1768,10 @@ function runBacktest(feedback) {
   var CAPS = M.pos_cap || [];
   if (!M.pos_cap) capOn = false;
   // 上线版 u_cons：逐日总目标仓位由 Python 统一时钟引擎算出（守卫前），只对定稿版本生效；守卫 / 费用 / T+1 仍走下面同一段
-  var UT = M.ucons_target || null, uconsOn = stratSel === '2' && !!UT && best === M.final;
+  // 第十四轮可选对比（不是上线版）：3 = uw_zero 披露窗口空仓；4 = uhw_zero 竞价只动一半 + 披露窗口空仓
+  var ALT = M.alt_targets || {}, altKey = stratSel === '3' ? 'uw_zero' : stratSel === '4' ? 'uhw_zero' : null;
+  var UT = altKey ? ((ALT[altKey] || {}).target || null) : (stratSel === '2' ? (M.ucons_target || null) : null);
+  var utName = altKey || 'u_cons', uconsOn = !!UT && best === M.final;
   var P = tradePeriod(M), from = P.from, to = P.to;
   // 09:25 成交价：CUM[i]=close(T_i)/close(T_0)，px[i]=CUM[i]×(1+gap[i])
   var px = [], cum0 = 1;
@@ -1895,7 +1898,7 @@ function runBacktest(feedback) {
   }).join('');
   $('tr-badge').textContent = (ST.name || ST.code || '') + ' · ' + (M.short || M.name || '') + ' · ' + best +
     ' · ' + P.label + ' ' + P.start + '→' + P.end +
-    (confOn ? ' · 按把握调仓' : ' · 固定仓位') + (uconsOn ? ' · 上线版 u_cons 组合' : capOn ? ' · 区间位置仓位上限' : '');
+    (confOn ? ' · 按把握调仓' : ' · 固定仓位') + (uconsOn ? (altKey ? ' · 可选对比 ' + altKey + ' 组合' : ' · 上线版 u_cons 组合') : capOn ? ' · 区间位置仓位上限' : '');
   var mode = $('tr-exec-mode').value;
   var chain = mode === '0900'
     ? '盘前信息 09:00 收集完（T 日盘后 + 隔夜）→ 09:15–09:25 挂集合竞价单 → 09:25 撮合成交 · 成交价 = 开盘价 · 盘前涨停无法买入 / 跌停无法卖出'
@@ -1907,7 +1910,9 @@ function runBacktest(feedback) {
     '（' + P.n + ' 个交易日） · ' + chain + ' · 窗口滑点 ×' +
     (latency / 5).toFixed(1) + ' · 把握度 ' + defn +
     ' · 仓位表 [' + tab.map(function (x) { return x.toFixed(2); }).join(', ') + ']' +
-    ' · 门槛 ' + gate + ' 档' + (uconsOn ? ' · 交易策略 u_cons：日内定稿仓位与 5 日波段（昨天日内仓位≥0.4 才开）按近 60 天波动风险平价分钱，每 5 天调权' : capOn ? ' · 仓位上限 = 0.3 + 0.7 × 近 7 天 7 日预判判涨占比（base_cap7）' : ' · 无仓位上限') + ' · 佣金 ' + (fee * 10000).toFixed(1) + '‱ ×2 · 印花税 ' +
+    ' · 门槛 ' + gate + ' 档' + (uconsOn ? ' · 交易策略 ' + utName + '：日内定稿仓位与 5 日波段（昨天日内仓位≥0.4 才开）按近 60 天波动风险平价分钱，每 5 天调权' +
+      (altKey === 'uw_zero' ? '；交易日落在财报披露窗口（1/15–1/31、4/15–5/6、8/15–8/31、10/15–10/31）时空仓' :
+       altKey === 'uhw_zero' ? '；日内份只让 09:25 竞价动一半（半份今天 + 半份昨天），财报披露窗口空仓' : '') : capOn ? ' · 仓位上限 = 0.3 + 0.7 × 近 7 天 7 日预判判涨占比（base_cap7）' : ' · 无仓位上限') + ' · 佣金 ' + (fee * 10000).toFixed(1) + '‱ ×2 · 印花税 ' +
     (tax * 1000).toFixed(1) + '‰（减仓）· 滑点 ' + (slip * 10000).toFixed(1) + '‱ ×2';
   renderTradeDetail(rows, t1Blocked, true, limitBlockUp + limitBlockDn);
   var swExtra = renderSwingCompare(M.swing, { from: from, to: to, cap: cap, fee: fee, tax: tax, slip: slip, n: P.n,
@@ -1919,7 +1924,7 @@ function runBacktest(feedback) {
   renderStrategyCard({ M: M, P: P, D: D, G: G, pred: pred, LV: LV, tab: tab,
     sellFrac: sellFrac, confOn: confOn, gate: gate, buyMode: buyMode, gf: gf,
     limitOn: limitOn, fee: fee, tax: tax, slip: slip, equity: equity, exposure: exposure,
-    exBefore: exBefore, eqBefore: eqBefore, capOn: capOn, CAPS: CAPS, uconsOn: uconsOn, UT: UT });
+    exBefore: exBefore, eqBefore: eqBefore, capOn: capOn, CAPS: CAPS, uconsOn: uconsOn, UT: UT, utName: utName });
   if (feedback) {
     $('tr-note').textContent = '✓ ' + new Date().toLocaleTimeString('zh-CN', { hour12: false }) +
       ' 已回测 · ' + P.start + '→' + P.end + ' · 期末 ' + (equity / 10000).toFixed(2) + '万 / 收益 ' + pct(total) +
