@@ -161,6 +161,9 @@ main{min-width:0}
 .next-card .nh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:13px;
   font-weight:600;color:var(--ink);margin-bottom:9px}
 .next-card .nh span{font-size:11px;font-weight:400;color:var(--sub)}
+.next-card .nh-main{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--ink)}
+.next-card .nh .nh-cur{font-size:14px;font-weight:600;color:var(--accent);background:var(--secondary);
+  padding:3px 10px;border-radius:6px;letter-spacing:.3px}
 .next-card .nh-right{display:flex;align-items:center;gap:10px}
 .next-card .nh-trend{font-size:11px;font-weight:500;color:var(--sub)}
 .ni-click{cursor:pointer}
@@ -1872,7 +1875,8 @@ function renderStrategyCard(S) {
     '<path d="M2 6.5h12M5.5 2v3M10.5 2v3"/><circle cx="5.5" cy="9.8" r=".8" fill="currentColor" stroke="none"/>' +
     '<circle cx="8" cy="9.8" r=".8" fill="currentColor" stroke="none"/>' +
     '<circle cx="10.5" cy="9.8" r=".8" fill="currentColor" stroke="none"/></svg>';
-  $('tr-next').innerHTML = '<div class="nh">自选交易日策略' +
+  $('tr-next').innerHTML = '<div class="nh"><b class="nh-main">自选交易日策略' +
+    '<span class="nh-cur" id="tr-next-cur">' + STRATEGY_DATE + '</span></b>' +
     '<div class="nh-right"><span class="nh-trend" id="tr-next-trend">' + trendDateText(STRATEGY_DATE, C) + '</span>' +
     '<button class="ghost cal-btn" id="cal-open" type="button">' + ICON + '日历</button></div></div>' +
     renderStrategyBody(S, C);
