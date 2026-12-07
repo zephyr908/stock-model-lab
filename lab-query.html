@@ -78,6 +78,9 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
 .sr{display:flex;flex-direction:column;gap:5px}
 .sr span{font-size:12px;color:var(--sub);font-weight:600}
 .sr b{font-size:15px;font-weight:650;color:var(--ink);white-space:nowrap}
+.h-left{display:flex;align-items:center;gap:10px;min-width:0}
+.h-left select{border:1px solid var(--line);border-radius:7px;padding:6px 10px;
+  font-size:12.5px;font-weight:600;color:var(--ink);background:#fff;min-width:0;max-width:170px}
 .sel-empty{padding:28px 12px;text-align:center;color:var(--sub);font-size:12.5px}
 @media(max-width:900px){table{min-width:980px}#lq-sel-tbl{min-width:1180px}}
 @media(max-width:820px){
@@ -185,7 +188,8 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
         <div class="h"><h2>选股条件</h2></div>
         <div class="body">
           <div class="lsel">
-            <div class="fi"><label for="lq-sel-date">选股日期</label><input type="date" id="lq-sel-date"></div>
+            <div class="fi"><label for="lq-sel-from">起始日期</label><input type="date" id="lq-sel-from"></div>
+            <div class="fi"><label for="lq-sel-to">结束日期</label><input type="date" id="lq-sel-to"></div>
             <div class="fi fi-wide"><label for="lq-sel-model">选股模型</label><select id="lq-sel-model">
               <option value="selection_score">全市场选股分模型</option>
               <option value="food_portfolio_strategy">食品板块选股交易策略模型</option></select></div>
@@ -211,7 +215,7 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
         </div>
       </div>
       <div class="card">
-        <div class="h"><h2>选股结果</h2><span class="note" id="lq-sel-scope"></span></div>
+        <div class="h"><div class="h-left"><h2>选股结果</h2><select id="lq-sel-day"></select></div><span class="note" id="lq-sel-scope"></span></div>
         <div class="body">
           <div class="scroll"><table id="lq-sel-tbl"><thead id="lq-sel-head"></thead><tbody id="lq-sel-body"></tbody></table></div>
           <div class="sel-empty" id="lq-sel-empty">选好后点击选股</div>
@@ -353,11 +357,24 @@ function switchTab(t) {
 }
 function yuan(v) { return Number(v).toFixed(2) + ' 元'; }
 function selTop() { var v = Number($('lq-sel-top').value); return (v === 3 || v === 5 || v === 10 || v === 20) ? v : 10; }
-function selDateIdx() {
-  var d = $('lq-sel-date').value, D = Q.dates, i = -1, k;
+function selDateIdx(d) {
+  var D = Q.dates, i = -1, k;
   for (k = 0; k < D.length; k++) if (D[k] === d) return k;
   for (k = 0; k < D.length; k++) if (D[k] <= d) i = k;
   return i;
+}
+function selRange() {
+  var a = selDateIdx($('lq-sel-from').value), b = selDateIdx($('lq-sel-to').value);
+  if (a < 0) a = 0;
+  if (b < 0) b = Q.dates.length - 1;
+  if (a > b) { var t = a; a = b; b = t; }
+  return [a, b];
+}
+function renderSelDays(a, b) {
+  var sel = $('lq-sel-day'), D = Q.dates, cur = sel.value, html = [], i;
+  for (i = a; i <= b; i++) html.push('<option value="' + D[i] + '">' + D[i] + '</option>');
+  sel.innerHTML = html.join('');
+  sel.value = (cur && cur >= D[a] && cur <= D[b]) ? cur : D[b];
 }
 function renderSelHead() {
   $('lq-sel-head').innerHTML = '<tr>' +
@@ -374,46 +391,97 @@ function sellPrice(buy, os) {
     if (os[k] !== null && os[k] !== undefined && buy !== null && buy !== undefined && os[k] > buy) return os[k];
   return os[2];
 }
-function runSelection() {
-  if (!Q) return;
-  var key = $('lq-sel-model').value, SC = Q.selection, PF = null, k;
-  for (k = 0; k < Q.strategies.length; k++)
-    if (Q.strategies[k].key === 'food_portfolio_strategy') PF = Q.strategies[k];
-  if (!SC || !PF) return;
-  var i = selDateIdx();
-  if (i < 0) return;
-  var cap = Number($('lq-sel-cap').value);
-  if (!isFinite(cap) || cap < 1000) cap = Q.capital;
-  var SMAP = {};
-  Q.stocks.forEach(function (s) { SMAP[s.code] = s; });
-  var scoreMode = key === 'selection_score', N = selTop(), FEE = Q.fee, TAX = Q.tax, SLIP = Q.slip;
-  $('lq-sel-top').disabled = !scoreMode;
-  var ranked = Object.keys(SC.scores).sort(function (a, b) {
-    return (SC.scores[b][i] - SC.scores[a][i]) || a.localeCompare(b);
+function calcDay(i, C) {
+  var ranked = Object.keys(C.SC.scores).sort(function (a, b) {
+    return (C.SC.scores[b][i] - C.SC.scores[a][i]) || a.localeCompare(b);
   });
-  var codes = scoreMode ? ranked.slice(0, N) :
-    Object.keys(PF.per_stock).filter(function (c) { return PF.per_stock[c][i] > 1e-9; });
-  var alloc0 = scoreMode ? cap / Math.max(1, codes.length) : 0;
+  var codes = C.scoreMode ? ranked.slice(0, C.N) :
+    Object.keys(C.PF.per_stock).filter(function (c) { return C.PF.per_stock[c][i] > 1e-9; });
+  var alloc0 = C.scoreMode ? C.cap / Math.max(1, codes.length) : 0;
   var out = codes.map(function (c) {
-    var st = SMAP[c], p = SC.px[c] ? SC.px[c][i] : [null, null, null];
+    var st = C.SMAP[c], p = C.SC.px[c] ? C.SC.px[c][i] : [null, null, null];
     var buy = p[0], o1 = st ? st.p[i] : null, os = [o1, p[1], p[2]];
-    var w = PF.per_stock[c] ? PF.per_stock[c][i] : 0;
-    var alloc = scoreMode ? alloc0 : w * cap;
+    var w = C.PF.per_stock[c] ? C.PF.per_stock[c][i] : 0;
+    var alloc = C.scoreMode ? alloc0 : w * C.cap;
     var shares = (buy > 0 && alloc > 0)
-      ? Math.floor(alloc / (buy * (1 + FEE + SLIP)) / 100) * 100 : 0;
-    var cost = shares * (buy || 0) * (1 + FEE + SLIP);
+      ? Math.floor(alloc / (buy * (1 + C.FEE + C.SLIP)) / 100) * 100 : 0;
+    var cost = shares * (buy || 0) * (1 + C.FEE + C.SLIP);
     var sell = sellPrice(buy, os);
     var recv = (sell !== null && sell !== undefined && isFinite(sell))
-      ? shares * sell * (1 - FEE - TAX - SLIP) : null;
+      ? shares * sell * (1 - C.FEE - C.TAX - C.SLIP) : null;
     var up = os.some(function (v) { return v !== null && v !== undefined && buy > 0 && v > buy; });
     var known = os[2] !== null && os[2] !== undefined;
     var hit = up ? true : (known ? false : null);
     var ret = (cost > 0 && recv !== null) ? recv / cost - 1 : null;
     return { code: c, label: st ? st.label : c, sub: st ? st.sub : '',
-             score: scoreMode ? SC.scores[c][i] : null, shares: shares, cost: cost,
+             score: C.scoreMode ? C.SC.scores[c][i] : null, shares: shares, cost: cost,
              os: os, buy: buy, sell: sell, hit: hit, recv: recv, ret: ret };
   });
-  if (!scoreMode) out.sort(function (a, b) { return b.cost - a.cost || a.code.localeCompare(b.code); });
+  if (!C.scoreMode) out.sort(function (a, b) { return b.cost - a.cost || a.code.localeCompare(b.code); });
+  return out;
+}
+var SELCACHE = null;
+function selContext(a, b) {
+  var PF = null, SMAP = {}, k;
+  for (k = 0; k < Q.strategies.length; k++)
+    if (Q.strategies[k].key === 'food_portfolio_strategy') PF = Q.strategies[k];
+  Q.stocks.forEach(function (s) { SMAP[s.code] = s; });
+  var cap = Number($('lq-sel-cap').value);
+  return { SC: Q.selection, PF: PF, SMAP: SMAP,
+           scoreMode: $('lq-sel-model').value === 'selection_score',
+           N: selTop(), cap: isFinite(cap) && cap >= 1000 ? cap : 100000,
+           FEE: Q.fee, TAX: Q.tax, SLIP: Q.slip, a: a, b: b };
+}
+function renderSelStat(S) {
+  var ok = 0, n = 0, spent = 0, got = 0;
+  S.days.forEach(function (x) { x.out.forEach(function (r) {
+    n++;
+    if (r.hit === true) ok++;
+    spent += r.cost;
+    if (r.recv !== null) got += r.recv;
+  }); });
+  var profit = spent > 0 ? got / spent - 1 : null;
+  $('lq-sel-rate').textContent = pct(n ? ok / n : null);
+  $('lq-sel-used').textContent = yuan(spent);
+  $('lq-sel-end').textContent = yuan(got);
+  $('lq-sel-profit').textContent = pct(profit);
+  $('lq-sel-profit').className = profit === null ? '' : cls(profit);
+  var card = $('lq-sel-stat-card');
+  card.setAttribute('data-top', String(S.C.N));
+  card.setAttribute('data-ok', String(ok));
+  card.setAttribute('data-n', String(n));
+  card.setAttribute('data-days', String(S.days.length));
+  card.setAttribute('data-from', Q.dates[S.a]);
+  card.setAttribute('data-to', Q.dates[S.b]);
+  card.setAttribute('data-used', String(Math.round(spent * 100) / 100));
+  card.setAttribute('data-end', String(Math.round(got * 100) / 100));
+  card.setAttribute('data-profit', String(profit === null ? '' : Math.round(profit * 1000000) / 1000000));
+}
+function runSelection() {
+  if (!Q) return;
+  var rg = selRange(), a = rg[0], b = rg[1], i;
+  renderSelDays(a, b);
+  var C = selContext(a, b);
+  $('lq-sel-top').disabled = !C.scoreMode;
+  var key = [a, b, C.N, C.cap, C.scoreMode].join('|');
+  if (!SELCACHE || SELCACHE.key !== key) {
+    var days = [];
+    for (i = a; i <= b; i++) days.push({ i: i, out: calcDay(i, C) });
+    SELCACHE = { key: key, C: C, a: a, b: b, days: days };
+    renderSelStat(SELCACHE);
+  }
+  renderSelDay();
+}
+function renderSelDay() {
+  var S = SELCACHE;
+  if (!S) return;
+  var v = $('lq-sel-day').value, x = null, k;
+  for (k = 0; k < S.days.length; k++) if (Q.dates[S.days[k].i] === v) x = S.days[k];
+  if (!x) x = S.days[S.days.length - 1];
+  renderDay(x.out, x.i, S.C);
+}
+function renderDay(out, i, C) {
+  var cap = C.cap, scoreMode = C.scoreMode, SC = C.SC, PF = C.PF;
   $('lq-sel-body').innerHTML = out.map(function (r) {
     var v = r.hit === null ? '—'
       : (r.hit ? '<span class="pn-pos">对</span>' : '<span class="pn-neg">错</span>');
@@ -429,21 +497,6 @@ function runSelection() {
   $('lq-sel-empty').hidden = out.length > 0;
   $('lq-sel-empty').textContent = out.length ? '' : '当日无选中股票';
   var ok = out.filter(function (r) { return r.hit === true; }).length;
-  var spent = out.reduce(function (s, r) { return s + r.cost; }, 0);
-  var got = out.reduce(function (s, r) { return s + (r.recv === null ? 0 : r.recv); }, 0);
-  var profit = spent > 0 ? got / spent - 1 : null;
-  $('lq-sel-rate').textContent = pct(out.length ? ok / out.length : null);
-  $('lq-sel-used').textContent = yuan(spent);
-  $('lq-sel-end').textContent = yuan(got);
-  $('lq-sel-profit').textContent = pct(profit);
-  $('lq-sel-profit').className = profit === null ? '' : cls(profit);
-  var card = $('lq-sel-stat-card');
-  card.setAttribute('data-top', String(N));
-  card.setAttribute('data-ok', String(ok));
-  card.setAttribute('data-n', String(out.length));
-  card.setAttribute('data-used', String(Math.round(spent * 100) / 100));
-  card.setAttribute('data-end', String(Math.round(got * 100) / 100));
-  card.setAttribute('data-profit', String(profit === null ? '' : Math.round(profit * 1000000) / 1000000));
   $('lq-sel-tbl').setAttribute('data-rows', String(out.length));
   $('lq-sel-tbl').setAttribute('data-date', Q.dates[i]);
   $('lq-sel-tbl').setAttribute('data-model', scoreMode ? SC.label : PF.label);
@@ -551,10 +604,13 @@ function init() {
   });
   $('lq-from').value = D[0]; $('lq-to').value = D[D.length - 1];
   $('lq-cap').value = Q.capital;
-  ['lq-sel-date'].forEach(function (id) {
+  ['lq-sel-from', 'lq-sel-to'].forEach(function (id) {
     $(id).min = D[0]; $(id).max = D[D.length - 1];
   });
-  $('lq-sel-date').value = (Q.selection && Q.selection.last_full) || D[D.length - 1];
+  var li = selDateIdx((Q.selection && Q.selection.last_full) || D[D.length - 1]);
+  if (li < 0) li = D.length - 1;
+  $('lq-sel-from').value = D[Math.max(0, li - 19)];
+  $('lq-sel-to').value = D[li];
   $('lq-sel-cap').value = Q.capital;
   renderHead();
   renderSelHead();
@@ -564,6 +620,8 @@ function init() {
   $('lq-sel-run').onclick = runSelection;
   $('lq-sel-top').onchange = runSelection;
   $('lq-sel-model').onchange = runSelection;
+  ['lq-sel-from', 'lq-sel-to', 'lq-sel-cap'].forEach(function (id) { $(id).onchange = runSelection; });
+  $('lq-sel-day').onchange = renderSelDay;
   $('lq-sel-run').disabled = false;
   $('lq-run').onclick = runQuery;
   $('lq-order').onchange = function () { SORT_DIR = this.value; sortRows(); PAGE = 1; render(); };
