@@ -16,14 +16,15 @@
 body{margin:0;background:var(--bg);color:var(--ink);
   font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
 a{color:var(--accent)}
-header{background:linear-gradient(110deg,#183b5b,#2a6491);color:#fff;padding:22px 30px 18px;position:relative}
-header h1{margin:0;font-size:22px;letter-spacing:.5px;font-weight:650;padding-right:250px}
-.hdr-lab{position:absolute;top:22px;right:30px;background:rgba(255,255,255,.16);
+header{background:linear-gradient(110deg,#183b5b,#2a6491);color:#fff;padding:22px 0 18px}
+.hdr-row{max-width:1680px;margin:0 auto;padding:0 24px}
+header h1{margin:0;font-size:22px;letter-spacing:.5px;font-weight:650}
+.hdr-lab{background:rgba(255,255,255,.16);
   border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:8px;
   padding:8px 15px;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
 .hdr-lab:hover{background:rgba(255,255,255,.28);border-color:#fff}
-.hdr-lab.hdr-scope{position:static;margin-top:0;padding:7px 14px;font-size:12.5px;font-weight:600}
-@media(max-width:820px){header h1{padding-right:0}.hdr-lab{position:static;margin-top:10px}}
+.hdr-lab.hdr-scope{margin-top:0;padding:7px 14px;font-size:12.5px;font-weight:600}
+@media(max-width:820px){.hdr-lab{margin-top:10px}}
 header .sub{margin-top:6px;font-size:12.5px;opacity:.9}
 header .chips{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
 header .chip{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);
@@ -109,12 +110,12 @@ main{min-width:0}
   padding:4px 5px;font-size:11.5px;background:#fff;color:var(--ink)}
 .pr input[type=range]{width:100%;accent-color:var(--accent)}
 .pr .unit{font-size:10.5px;color:var(--sub);white-space:nowrap}
-.trade-layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:12px;align-items:start}
+.trade-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
 .trade-col{display:flex;flex-direction:column;gap:12px;min-width:0}
 .trade-head{margin-bottom:12px}
 .trade-head-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .trade-head-top h2{margin:0}
-.trade-mid .card,.trade-left .cg,.trade-right .cg{min-width:0}
+.trade-mid .card,.trade-mid .cg,.side-dock .cg{min-width:0}
 .period-cg{border:1.5px solid var(--accent)!important}
 .tl-wrap{position:relative;height:36px;margin:12px 6px 4px}
 .tl-line{position:absolute;top:15px;left:0;right:0;height:6px;background:#e8edf2;border-radius:3px}
@@ -197,7 +198,15 @@ main{min-width:0}
 .vault-sets .vs:last-child{border-bottom:0}
 .vault-sets .vs b{color:var(--sub);font-weight:600;white-space:nowrap}
 #vault-update{padding:7px 14px;font-size:12.5px;white-space:nowrap}
-.trade-foot{text-align:center;font-size:11px;color:var(--sub);padding:0 24px 26px}
+.side-dock{position:fixed;right:0;top:176px;z-index:45;display:flex;align-items:flex-start}
+.dock-tab{width:34px;min-height:74px;display:flex;justify-content:center;align-items:center;
+  background:var(--accent);color:#fff;border-radius:8px 0 0 8px;cursor:pointer;box-shadow:var(--shadow)}
+.dock-panel{display:none;width:300px;max-height:76vh;overflow-y:auto;background:var(--bg);
+  border:1px solid var(--line);border-right:0;border-radius:8px 0 0 8px;
+  box-shadow:0 6px 24px rgba(22,38,56,.18);padding:10px}
+.side-dock:hover .dock-panel,.side-dock:focus-within .dock-panel{display:block}
+.dock-panel .ctrl-groups{margin-bottom:10px}
+.dock-panel .ctrl-groups:last-child{margin-bottom:0}
 .detail-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;
   font-weight:600;font-size:12.5px;margin:14px 0 7px}
 .detail-head #tr-detail-scope{font-weight:400;font-size:11.5px;color:var(--sub);margin-left:6px}
@@ -207,7 +216,6 @@ main{min-width:0}
 .detail-ctl button:disabled{opacity:.4;cursor:not-allowed}
 .detail-ctl #tr-detail-page{font-size:11.5px;font-weight:600;color:var(--accent);min-width:54px;text-align:center}
 #tr-chart{border:1px solid var(--line);border-radius:10px;padding:10px 8px 6px;background:#fff}
-@media(max-width:1250px){.trade-layout{grid-template-columns:1fr}}
 .quick button{font-size:11px;padding:5px 9px;white-space:nowrap}
 .quick button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .btnbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
@@ -237,7 +245,6 @@ tbody tr:hover{background:#fafcfe}
 code{background:#f1f4f7;padding:1px 5px;border-radius:4px;font-size:11px}
 textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8px;padding:9px;
   font:11.5px/1.5 Consolas,Monaco,monospace;resize:vertical}
-.disclaimer{font-size:11.5px;color:var(--sub);line-height:1.7;padding:14px 24px 30px;text-align:center;max-width:1200px;margin:0 auto}
 /* 版本选择弹窗 */
 .modal{position:fixed;inset:0;background:rgba(15,25,38,.48);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px}
 .modal[hidden]{display:none}
@@ -259,14 +266,16 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
 .km-h{font-size:11.5px;color:var(--sub);margin:0 0 7px}
 @keyframes flashcard{0%{box-shadow:0 0 0 2px var(--accent)}100%{box-shadow:var(--shadow)}}
 .card.flash{animation:flashcard .9s ease-out}
-@media(max-width:1000px){.layout{grid-template-columns:1fr}aside{position:static;max-height:none}.km-wrap{padding:0 14px}}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}aside{position:static;max-height:none}}
 </style>
 </head>
 <body>
 <header>
-  <h1 id="page-title">A股模拟交易台</h1>
-  <button class="hdr-lab" id="lab-toggle" type="button">模型实验室</button>
-  <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+  <div class="hdr-row" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+    <h1 id="page-title">A股模拟交易台</h1>
+    <button class="hdr-lab" id="lab-toggle" type="button">模型实验室</button>
+  </div>
+  <div class="hdr-row" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
     <button class="primary" id="vault-update" type="button" data-tip="回查线上最新补齐存档并刷新本页；每天 09:25 自动拉一次，点击也会登记一次全量补齐请求">更新数据</button>
     <button class="hdr-lab hdr-scope" id="vault-scope-open" type="button" data-tip="打开数据收集范围：主标的、板块成员、建模维度、各维度最新日期与行数">数据收集范围</button>
     <span class="note" id="vault-last-check" style="margin:0;color:#fff;opacity:.9">尚未检查</span>
@@ -388,8 +397,8 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
    <div id="tab-trade">
     <div id="tr-pane-gain">
     <div class="trade-layout">
-     <div class="trade-col trade-left">
-      <div class="cg period-cg"><div class="h" data-tip-base="全周期直线 · 起止双滑块">模拟时段 <span class="tip-only">全周期直线 · 起止双滑块</span></div><div class="body">
+     <div class="trade-col trade-mid">
+      <div class="cg period-cg"><div class="h" data-tip-base="全周期直线 · 起止双滑块"><span>模拟时段 <span class="tip-only">全周期直线 · 起止双滑块</span></span><button class="primary" id="tr-run" type="button">运行回测</button></div><div class="body">
         <div class="tl-cal">
           <label>起 <input type="date" id="tr-date-from"></label>
           <label>止 <input type="date" id="tr-date-to"></label>
@@ -402,6 +411,33 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
         <div class="tl-lab"><span>起 <b id="tl-from-lab">—</b></span><span>止 <b id="tl-to-lab">—</b></span></div>
         <div class="note tip-only" id="tr-period-note" style="margin:8px 0 0"></div>
       </div></div>
+      <div class="card" id="tr-res-card">
+        <div class="res-head"><h2>收益明细 <span class="badge tip-only" id="tr-badge"></span></h2>
+          <div class="note res-note tip-only" id="tr-note" style="margin:0"></div></div>
+        <div class="desc tip-only" id="tr-desc"></div>
+        <div class="note tip-only" id="tr-gain-model-note">统一模型口径：判断方向与【胜率明细】同源，都是 v2 联合轮冻结概率（joint_round30，冻结 b4ca679146bb…）里的 ins_all——p&gt;0.5 判涨、否则判跌，严格二值、无平局、不看 T+1 09:25 盘前竞价，每 30 天动态重学。09:25 竞价缺口、把握度仓位、涨跌停守卫、T+1、费用、上线版 u_cons 与波段对照都属于交易层执行与仓位，不参与方向判断。旧的 ST加加单票专项模型 V50（12 个版本）已从交易台移除，不再与胜率明细并排展示。</div>
+        <div class="grid-stats" id="tr-stats"></div>
+        <div class="next-card" id="tr-next"></div>
+        <div class="detail-head"><span>逐日成交明细 <span id="tr-detail-scope">—</span></span>
+          <div class="detail-ctl">
+            <select id="tr-detail-size"><option value="20" selected>20 条/页</option>
+              <option value="50">50 条/页</option><option value="100">100 条/页</option></select>
+            <select id="tr-detail-order"><option value="asc" selected>正序</option>
+              <option value="desc">倒序</option></select>
+            <button type="button" id="tr-detail-first" title="首页">«</button>
+            <button type="button" id="tr-detail-prev" title="上一页">‹</button>
+            <span id="tr-detail-page">1 / 1</span>
+            <button type="button" id="tr-detail-next" title="下一页">›</button>
+            <button type="button" id="tr-detail-last" title="末页">»</button>
+          </div></div>
+        <div class="scroll trade-detail-scroll"><table id="tr-detail"></table></div>
+      </div>
+     </div>
+
+    </div>
+    <div class="side-dock" id="side-dock">
+     <div class="dock-tab" id="dock-tab" tabindex="0" aria-label="参数"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/><circle cx="6" cy="4.5" r="1.8" fill="var(--accent)" stroke="#fff"/><circle cx="10.5" cy="8" r="1.8" fill="var(--accent)" stroke="#fff"/><circle cx="7.5" cy="11.5" r="1.8" fill="var(--accent)" stroke="#fff"/></svg></div>
+     <div class="dock-panel trade-left" id="dock-panel">
       <div class="ctrl-groups" style="grid-template-columns:1fr">
         <div class="cg"><div class="h" data-tip-base="回放设置">账户与数据 <span class="tip-only">回放设置</span></div><div class="body">
           <div class="pr"><div class="l" data-tip="每只股票有自己的定制模型">选择股票<small class="tip-only">每只股票有自己的定制模型</small></div><div class="c">
@@ -442,34 +478,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
         </div></div>
       </div>
      </div>
-
-     <div class="trade-col trade-mid">
-      <div class="card" id="tr-res-card">
-        <div class="res-head"><h2>收益明细 <span class="badge tip-only" id="tr-badge"></span></h2>
-          <button class="primary" id="tr-run" type="button">运行回测</button>
-          <div class="note res-note tip-only" id="tr-note" style="margin:0"></div></div>
-        <div class="desc tip-only" id="tr-desc"></div>
-        <div class="note tip-only" id="tr-gain-model-note">统一模型口径：判断方向与【胜率明细】同源，都是 v2 联合轮冻结概率（joint_round30，冻结 b4ca679146bb…）里的 ins_all——p&gt;0.5 判涨、否则判跌，严格二值、无平局、不看 T+1 09:25 盘前竞价，每 30 天动态重学。09:25 竞价缺口、把握度仓位、涨跌停守卫、T+1、费用、上线版 u_cons 与波段对照都属于交易层执行与仓位，不参与方向判断。旧的 ST加加单票专项模型 V50（12 个版本）已从交易台移除，不再与胜率明细并排展示。</div>
-        <div class="grid-stats" id="tr-stats"></div>
-        <div class="next-card" id="tr-next"></div>
-        <div class="detail-head"><span>逐日成交明细 <span id="tr-detail-scope">—</span></span>
-          <div class="detail-ctl">
-            <select id="tr-detail-size"><option value="20" selected>20 条/页</option>
-              <option value="50">50 条/页</option><option value="100">100 条/页</option></select>
-            <select id="tr-detail-order"><option value="asc" selected>正序</option>
-              <option value="desc">倒序</option></select>
-            <button type="button" id="tr-detail-first" title="首页">«</button>
-            <button type="button" id="tr-detail-prev" title="上一页">‹</button>
-            <span id="tr-detail-page">1 / 1</span>
-            <button type="button" id="tr-detail-next" title="下一页">›</button>
-            <button type="button" id="tr-detail-last" title="末页">»</button>
-          </div></div>
-        <div class="scroll trade-detail-scroll"><table id="tr-detail"></table></div>
-      </div>
-     </div>
-
     </div>
-    <div class="trade-foot">历史回放 · 不构成投资建议 · 市场有风险，投资需谨慎</div>
    </div><!-- /tr-pane-gain -->
 
    <div id="tr-pane-metrics" hidden>
@@ -556,8 +565,6 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
     <div style="padding:12px 16px 16px" id="cal-modal-body"></div>
   </div>
 </div>
-
-<div class="disclaimer" id="disc"></div>
 
 <!-- 分享链接带 sharecode 时，静态资源同源请求也要带上，避免 403 -->
 <script>document.write('<script src="lab-data.js' + (location.search || '') + '"><\/script>');</script>
@@ -778,11 +785,7 @@ function resolveIdx(v, p) {
 }
 
 /* ============ 渲染 ============ */
-function renderHeader() {
-  var m = D.meta || {};
-  $('disc').innerHTML = '<b>免责声明</b>：' + esc(m.disclaimer || '') +
-    '<br>' + esc(m.note || '');
-}
+function renderHeader() { /* 页脚说明已按用户要求删除，不再写入任何文案 */ }
 function miniBar(v, cls) {
   var w = Math.max(0, Math.min(100, (v || 0) * 100));
   return '<span class="mini"><i class="' + (cls || '') + '" style="width:' + w.toFixed(1) + '%"></i></span>';
