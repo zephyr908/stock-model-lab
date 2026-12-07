@@ -36,6 +36,9 @@ header .chip{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,
 .ptab{border:1px solid var(--line);background:#fff;color:var(--sub);border-radius:8px;
   padding:8px 18px;font-size:12.5px;font-weight:600;cursor:pointer}
 .ptab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.std-cell{cursor:pointer;border-bottom:1px dashed var(--accent)}
+.std-cell:hover{background:var(--accent-soft);color:var(--accent)}
+.std-detail-tblwrap{max-height:60vh;overflow:auto}
 .km-wrap{margin-top:12px}
 aside{position:sticky;top:14px;align-self:start;max-height:calc(100vh - 28px);overflow-y:auto;
   background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
@@ -425,6 +428,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
           <div class="pr"><div class="l" data-tip="真实文件登记">数据收集到<small class="tip-only" id="vault-sub">真实文件登记</small></div><div class="c">
             <span class="vault-asof" id="vault-asof">—</span></div></div>
           <div class="vault-sets" id="vault-sets"></div>
+          <div class="note" id="vault-online" style="margin:8px 0 0"></div>
           <div class="note tip-only" id="vault-note" style="margin:8px 0 0">A股 T+1：当日买入份额次日才可卖</div>
         </div></div>
       </div>
@@ -435,7 +439,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
 
      <div class="trade-col trade-mid">
       <div class="card" id="tr-res-card">
-        <h2>回测结果 · 收益与三项预测胜率 <span class="badge" id="tr-badge"></span></h2>
+        <h2>收益明细 <span class="badge" id="tr-badge"></span></h2>
         <div class="desc tip-only" id="tr-desc"></div>
         <div class="grid-stats" id="tr-stats"></div>
         <div class="next-card" id="tr-next"></div>
@@ -549,6 +553,26 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
   </div>
 </div>
 
+<div class="modal" id="std-detail-modal" hidden>
+  <div class="modal-box" style="width:min(1060px,96vw)">
+    <div class="modal-h">
+      <b>胜率明细 · 逐日下钻 <span class="note" id="std-detail-title"></span></b>
+      <button class="ghost" id="std-detail-close" type="button">关闭 ✕</button>
+    </div>
+    <div style="padding:12px 16px 4px">
+      <div class="note" id="std-detail-meta"></div>
+      <div class="btnbar" style="margin:8px 0">
+        <button class="ghost" id="std-detail-prev" type="button">‹ 上一页</button>
+        <span class="note" id="std-detail-page" style="margin:0"></span>
+        <button class="ghost" id="std-detail-next" type="button">下一页 ›</button>
+        <span class="note" style="margin:0">每页 100 天 · 点表格里任一格都能打开对应明细</span>
+      </div>
+    </div>
+    <div class="scroll" style="overflow:auto;padding:0 16px 16px"><table id="std-detail-tbl"></table></div>
+    <div class="note tip-only" style="padding:0 16px 14px" id="std-detail-note"></div>
+  </div>
+</div>
+
 <div class="disclaimer" id="disc"></div>
 
 <!-- 分享链接带 sharecode 时，静态资源同源请求也要带上，避免 403 -->
@@ -556,6 +580,8 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
 <script>document.write('<script src="special-data.js' + (location.search || '') + '"><\/script>');</script>
 <script>document.write('<script src="trade-data.js' + (location.search || '') + '"><\/script>');</script>
 <script>document.write('<script src="std-metrics-v2.js' + (location.search || '') + '"><\/script>');</script>
+<script>document.write('<script src="online-vault.js' + (location.search || '') + '"><\/script>');</script>
+<script>document.write('<script src="std-metrics-v2-detail.js' + (location.search || '') + '"><\/script>');</script>
 <script>
 /* ============ 基础数据 ============ */
 var D = window.LAB_DATA || {};
@@ -1438,7 +1464,32 @@ function renderVault() {
   $('vault-sets').setAttribute('data-minute-days', COV ? COV.trading_days : 0);
   $('vault-note').setAttribute('data-minute-vault', COV ? '1' : '0');
   $('vault-sets').setAttribute('data-full-vault', FV && FV.per_code && FV.per_code[code] ? '1' : '0');
+  /* 每天 09:25 补齐的真实结果：线上存档 full-vault.json，网页同内容 window.LAB_ONLINE_VAULT */
+  var OV = window.LAB_ONLINE_VAULT, oc = OV && OV.per_code && OV.per_code[code];
+  if (OV && oc) {
+    sets.push('<div class="vs"><span>线上已补齐 · ' + esc(String(OV.at).slice(0, 16).replace('T', ' ')) +
+      ' · ' + OV.dimensions + ' 维 / ' + OV.total_rows + ' 行</span><b>' + oc.rows + ' 行 / ' + oc.dims + ' 维</b></div>');
+    Object.keys(oc.sources).forEach(function (k) {
+      var x = oc.sources[k];
+      sets.push('<div class="vs"><span>线上 · ' + esc(x.name) + '</span><b>' + esc(x.last || '—') + ' · ' + x.rows + ' 行' +
+        (x.appended ? '（本次 +' + x.appended + '）' : '') + '</b></div>');
+    });
+    Object.keys(OV.global_sources || {}).forEach(function (k) {
+      var x = OV.global_sources[k];
+      sets.push('<div class="vs"><span>线上全局 · ' + esc(x.name) + '</span><b>' + esc(x.last || '—') + ' · ' + x.rows + ' 行</b></div>');
+    });
+    $('vault-sets').innerHTML = sets.join('');
+    $('vault-sets').setAttribute('data-online-vault', '1');
+    $('vault-online').textContent = '线上已补齐 ' + esc(String(OV.at).slice(0, 16).replace('T', ' ')) + ' · ' +
+      OV.codes.length + ' 只股票 × ' + OV.dimensions + ' 个维度 · 共 ' + OV.total_rows + ' 行 · 本次新增 ' +
+      (oc.appended + Object.keys(OV.global_sources || {}).reduce(function (a, k) { return a + (OV.global_sources[k].appended || 0); }, 0)) +
+      ' 行 · 分钟仓已积累 ' + (OV.minute.trading_days || 0) + ' 个交易日（到 ' + esc(OV.minute.last || '—') +
+      '）· 已存档 full-vault.json（' + String(OV.sha256 || '').slice(0, 12) + '），本地快照 ' + (OV.snapshots || []).length + ' 条';
+  } else {
+    $('vault-online').textContent = '线上数据仓快照尚未加载';
+  }
 }
+window.addEventListener('load', function () { if (window.LAB_ONLINE_VAULT) renderVault(); });
 function updateVault() {
   var st = vaultStock(), v = TRADE.data_vault || {}, FV = TRADE.full_vault || {};
   var codes = Object.keys(v.stocks || {});
@@ -1938,19 +1989,29 @@ function runBacktest(feedback) {
   var n = Math.max(1, P.n), total = equity / cap - 1;
   var annual = Math.pow(Math.max(1e-6, equity / cap), 252 / n) - 1;
   var bhTotal = bh / cap - 1, avgEx = exSum / Math.max(1, curve.length - 1);
+  /* 单日盈亏：curve[0] 是初始资金，curve[j] 对应 D[from+j-1]，含费用与 T+1 守卫后的 09:25 净值 */
+  var dayPnl = [];
+  for (var q = 1; q < curve.length; q++) {
+    var prev = curve[q - 1];
+    if (!isFinite(prev) || prev <= 0) continue;
+    dayPnl.push({ date: D[from + q - 1] || '—', chg: curve[q] - prev, ret: curve[q] / prev - 1 });
+  }
+  var worst = null, bestDay = null;
+  dayPnl.forEach(function (x) {
+    if (!worst || x.chg < worst.chg) worst = x;
+    if (!bestDay || x.chg > bestDay.chg) bestDay = x;
+  });
+  var money = function (v) { return (v >= 0 ? '+' : '−') + Math.abs(v / 10000).toFixed(2) + '万'; };
   var stats = [
     ['期末资金', (equity / 10000).toFixed(2) + '万',
       '09:25 净值口径 · 当日收盘 ' + (lastAssetClose / 10000).toFixed(2) + '万', 'hi'],
-    ['策略总收益', pct(total),
-      '收盘口径 ' + pct(lastAssetClose / cap - 1) + ' · 买入持有 ' + pct(bhTotal), 'hi'],
-    ['策略年化', pct(annual), n + ' 个交易日', ''],
-    ['最大回撤', pct(maxdd), '峰值回撤口径', 'big'],
+    ['期末总收益', pct(total),
+      '收盘口径 ' + pct(lastAssetClose / cap - 1) + ' · 买入持有 ' + pct(bhTotal) + ' · ' + n + ' 个交易日', 'hi'],
     ['平均仓位', pct(avgEx), '空仓 ' + flat + ' 天 / 调仓 ' + turns + ' 次', ''],
-    ['预测总胜率', pct(cnt ? hit / cnt : null), '1% 容错 · n=' + cnt, 'big'],
-    ['预测小波动胜率', pct(sm_n ? sm_hit / sm_n : null), 'n=' + sm_n, ''],
-    ['预测大波动胜率', pct(bg_n ? bg_hit / bg_n : null), 'n=' + bg_n, ''],
-    ['买入持有收益', pct(bhTotal), '同期不动对照', ''],
-    ['空仓对照', '0.00%', '常数跌 / 不交易', '']
+    ['最大亏损', worst ? pct(worst.ret) : '—',
+      worst ? worst.date + ' · 当日 ' + money(worst.chg) : '无交易日', 'big'],
+    ['最大盈利', bestDay ? pct(bestDay.ret) : '—',
+      bestDay ? bestDay.date + ' · 当日 ' + money(bestDay.chg) : '无交易日', 'big']
   ];
   $('tr-stats').innerHTML = stats.map(function (x) {
     return '<div class="st ' + x[3] + '"><div class="lb">' + esc(x[0]) + '</div><div class="vl">' +
@@ -2184,15 +2245,18 @@ function stdV2Panel(S, c) {
   var opts = function (sel, keys, cur) {
     sel.innerHTML = keys.map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + k + '</option>'; }).join('');
   };
-  var cells = function (c) {
+  var cells = function (c, key) {
     var v = c && c['胜率'];
-    var cl = (v === null || v === undefined || !isFinite(v)) ? '' : (v >= 0.5 ? ' class="pos"' : ' class="neg"');
-    return '<td' + cl + '><b>' + pct(v) + '</b></td><td>' + num(c && c.n) + '</td><td>' + wid(c && c.Wilson95) + '</td>';
+    var cl = (v === null || v === undefined || !isFinite(v)) ? '' : (v >= 0.5 ? 'pos' : 'neg');
+    var at = ' class="std-cell ' + cl + '" data-stdk="' + key + '" title="点开逐日明细"';
+    return '<td' + at + '><b>' + pct(v) + '</b></td><td' + at + '>' + num(c && c.n) +
+      '</td><td' + at + '>' + wid(c && c.Wilson95) + '</td>';
   };
-  var table = function (id, rows, keys) {
+  var table = function (id, rows, keys, keyFn) {
     var h = '<thead><tr><th>指标</th><th>训练池胜率</th><th>n</th><th>Wilson 95%</th><th>考核池胜率</th><th>n</th><th>Wilson 95%</th></tr></thead><tbody>';
     keys.forEach(function (k) {
-      h += '<tr><td><b>' + k + '</b></td>' + cells(rows[k]['训练池']) + cells(rows[k]['考核池']) + '</tr>';
+      h += '<tr><td><b>' + k + '</b></td>' + cells(rows[k]['训练池'], keyFn(k, '训练池')) +
+        cells(rows[k]['考核池'], keyFn(k, '考核池')) + '</tr>';
     });
     el(id).innerHTML = h + '</tbody>';
   };
@@ -2208,8 +2272,10 @@ function stdV2Panel(S, c) {
   fillTrend();
   var draw = function () {
     var ik = ins.value, hk = hs.value, tk = trs.value;
-    table(c.insTbl, S['即时预测'][ik], S['指标行']['即时预测']);
-    table(c.trTbl, S['趋势预测'][hk][tk], S['指标行']['趋势预测']);
+    table(c.insTbl, S['即时预测'][ik], S['指标行']['即时预测'],
+      function (nm, pool) { return '即时预测|' + ik + '|' + pool + '|' + nm; });
+    table(c.trTbl, S['趋势预测'][hk][tk], S['指标行']['趋势预测'],
+      function (nm, pool) { return '趋势预测|' + hk + '|' + tk + '|' + pool + '|' + nm; });
     el(c.insName).textContent = '· ' + ik;
     el(c.trName).textContent = '· ' + tk;
     var cv = S['门禁'] || {};
@@ -2236,6 +2302,81 @@ function renderStdV2() {
     insTbl: 'trv2-ins-tbl', trTbl: 'trv2-tr-tbl', meta: 'trv2-meta', cv: 'trv2-cv',
     hLabel: 'trv2-h-label', insName: 'trv2-ins-name', trName: 'trv2-tr-name' });
 }
+/* 逐格下钻：胜率明细里任一数据点都能点开 constituent 逐日清单 */
+var STD_DET = { key: '', page: 0, size: 100 };
+function stdDetailCell() {
+  var DD = window.LAB_STD_V2_DETAIL;
+  return DD && DD.cells ? DD.cells[STD_DET.key] : null;
+}
+function stdDetailInfo(key) {
+  var a = key.split('|'), DD = window.LAB_STD_V2_DETAIL, m = DD.meta;
+  if (a[0] === '即时预测') {
+    return { kind: '即时预测', model: a[1], pool: a[2], metric: a[3], hor: 'T+1',
+             target: 1, prob: m['列'].indexOf(a[1]), auctionCell: a[3].indexOf('竞价信息胜率') >= 0 };
+  }
+  return { kind: '趋势预测', hor: a[1], model: a[2], pool: a[3], metric: a[4],
+           target: a[1] === 'T+3' ? 2 : 3, prob: m['列'].indexOf(a[2]), auctionCell: false };
+}
+function renderStdDetail() {
+  var DD = window.LAB_STD_V2_DETAIL, C = stdDetailCell(), I = stdDetailInfo(STD_DET.key);
+  if (!DD || !C) return;
+  var el = function (id) { return document.getElementById(id); };
+  var n = C.i.length, hit = 0;
+  for (var q = 0; q < C.h.length; q++) if (C.h[q] === '1') hit++;
+  var pages = Math.max(1, Math.ceil(n / STD_DET.size));
+  STD_DET.page = Math.min(STD_DET.page, pages - 1);
+  var s = STD_DET.page * STD_DET.size, e = Math.min(n, s + STD_DET.size);
+  el('std-detail-title').textContent = '· ' + I.pool + ' · ' + I.metric + ' · ' + I.model +
+    (I.kind === '趋势预测' ? '（' + I.hor + '）' : '');
+  el('std-detail-meta').textContent = '共 ' + n + ' 天 · 命中 ' + hit + ' 天 · 胜率 ' +
+    (n ? (hit / n * 100).toFixed(2) + '%' : '—') + ' · ' + I.pool + ' ' +
+    (I.pool === '训练池' ? DD.meta['训练池'].join(' ~ ') : DD.meta['考核池'].join(' ~ ')) +
+    ' · 冻结 ' + String(DD.meta.freeze_sha).slice(0, 12) + ' · ' + DD.meta['判分'];
+  var f = function (v) { return (v === null || v === undefined || !isFinite(v)) ? '—' : (v * 100).toFixed(2) + '%'; };
+  var dir = function (v) { return (v === null || v === undefined || !isFinite(v)) ? '—' : (v >= 0 ? '涨' : '跌'); };
+  var h = '<thead><tr><th>日期</th><th>波动</th><th>真实涨跌' + (I.kind === '趋势预测' ? '（' + I.hor + ' 累计）' : '') +
+    '</th><th>竞价缺口</th><th>模型概率</th><th>判断方向</th><th>竞价方向</th><th>与竞价关系</th><th>结果</th></tr></thead><tbody>';
+  for (var j = s; j < e; j++) {
+    var row = DD.days[C.i[j]], r = row[I.target], g = row[4], p = row[I.prob];
+    var b = (r === null || !isFinite(r)) ? '—' : (Math.abs(r) >= 0.02 ? '大波动' : '小波动');
+    var pd = I.auctionCell ? null : p;
+    var md = I.auctionCell ? dir(g) + '（竞价）' : (p === null || !isFinite(p) ? '未表态' : (p > 0.5 ? '判涨' : '判跌'));
+    var gd = dir(g);
+    var rel = '—';
+    if (I.kind === '即时预测' && !I.auctionCell && p !== null && isFinite(p) && g !== null && isFinite(g))
+      rel = (p > 0.5) === (g >= 0) ? '同向' : '反向';
+    var ok = C.h[j] === '1';
+    h += '<tr><td><b>' + esc(row[0]) + '</b></td><td>' + b + '</td><td>' + f(r) + '</td><td>' + f(g) +
+      '</td><td>' + (pd === null || !isFinite(pd) ? '—' : pd.toFixed(4)) + '</td><td>' + md +
+      '</td><td>' + gd + '</td><td>' + rel + '</td><td class="' + (ok ? 'pos' : 'neg') + '">' +
+      (ok ? '命中' : '未命中') + '</td></tr>';
+  }
+  el('std-detail-tbl').innerHTML = h + '</tbody>';
+  el('std-detail-page').textContent = (n ? s + 1 : 0) + '–' + e + ' / ' + n + ' 天 · 第 ' +
+    (STD_DET.page + 1) + ' / ' + pages + ' 页';
+  el('std-detail-note').textContent = I.kind === '趋势预测'
+    ? '趋势目标是 T 收盘到 T+h 收盘的累计涨跌；趋势预测本来就没有竞价信息，竞价缺口只作对照，不参与判断。'
+    : '模型一律不看 09:25 竞价；竞价只用于同向/反向对照与竞价信息胜率。带「竞价信息胜率」的格子，判断方向列展示的是竞价方向。';
+}
+function openStdDetail(key) {
+  var DD = window.LAB_STD_V2_DETAIL;
+  if (!DD || !DD.cells || !DD.cells[key]) return;
+  STD_DET.key = key; STD_DET.page = 0;
+  $('std-detail-modal').hidden = false;
+  renderStdDetail();
+}
+document.addEventListener('click', function (ev) {
+  var t = ev.target;
+  while (t && t !== document && !(t.getAttribute && t.getAttribute('data-stdk'))) t = t.parentNode;
+  if (t && t !== document) openStdDetail(t.getAttribute('data-stdk'));
+});
+$('std-detail-close').onclick = function () { $('std-detail-modal').hidden = true; };
+$('std-detail-modal').onclick = function (ev) { if (ev.target === this) this.hidden = true; };
+$('std-detail-prev').onclick = function () { if (STD_DET.page > 0) { STD_DET.page--; renderStdDetail(); } };
+$('std-detail-next').onclick = function () {
+  var C = stdDetailCell();
+  if (C && (STD_DET.page + 1) * STD_DET.size < C.i.length) { STD_DET.page++; renderStdDetail(); }
+};
 if (window.LAB_STD_V2) renderStdV2();
 window.addEventListener('load', function () { renderStdV2(); });
 </script>
