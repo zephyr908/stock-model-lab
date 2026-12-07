@@ -149,7 +149,7 @@ main{min-width:0}
   font-weight:600;text-align:center}
 .jbadge.pos{color:var(--up);background:#fdeeee}
 .jbadge.neg{color:var(--down);background:#eaf6ef}
-.jbadge.pending{color:var(--sub);background:#f0f3f6;min-width:60px}
+.jbadge.pending,.jbadge.excluded{color:var(--sub);background:#f0f3f6;min-width:60px}
 .pn-pos{color:var(--up);font-weight:600}
 .pn-neg{color:var(--down);font-weight:600}
 .pn-zero{color:var(--sub)}
@@ -396,7 +396,6 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
         </div>
         <div class="tl-lab"><span>起 <b id="tl-from-lab">—</b></span><span>止 <b id="tl-to-lab">—</b></span></div>
         <div class="note tip-only" id="tr-period-note" style="margin:8px 0 0"></div>
-        <div class="note" id="tr-period-bound" style="margin:6px 0 0"></div>
       </div></div>
       <div class="ctrl-groups" style="grid-template-columns:1fr">
         <div class="cg"><div class="h" data-tip-base="回放设置">账户与数据 <span class="tip-only">回放设置</span></div><div class="body">
@@ -441,11 +440,11 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
 
      <div class="trade-col trade-mid">
       <div class="card" id="tr-res-card">
-        <div class="res-head"><h2>收益明细 <span class="badge" id="tr-badge"></span></h2>
+        <div class="res-head"><h2>收益明细 <span class="badge tip-only" id="tr-badge"></span></h2>
           <button class="primary" id="tr-run" type="button">运行回测</button>
-          <div class="note res-note" id="tr-note" style="margin:0"></div></div>
+          <div class="note res-note tip-only" id="tr-note" style="margin:0"></div></div>
         <div class="desc tip-only" id="tr-desc"></div>
-        <div class="note" id="tr-gain-model-note">统一模型口径：判断方向与【胜率明细】同源，都是 v2 联合轮冻结概率（joint_round30，冻结 b4ca679146bb…）里的 ins_all——p&gt;0.5 判涨、否则判跌，严格二值、无平局、不看 T+1 09:25 盘前竞价，每 30 天动态重学。09:25 竞价缺口、把握度仓位、涨跌停守卫、T+1、费用、上线版 u_cons 与波段对照都属于交易层执行与仓位，不参与方向判断。旧的 ST加加单票专项模型 V50（12 个版本）已从交易台移除，不再与胜率明细并排展示。</div>
+        <div class="note tip-only" id="tr-gain-model-note">统一模型口径：判断方向与【胜率明细】同源，都是 v2 联合轮冻结概率（joint_round30，冻结 b4ca679146bb…）里的 ins_all——p&gt;0.5 判涨、否则判跌，严格二值、无平局、不看 T+1 09:25 盘前竞价，每 30 天动态重学。09:25 竞价缺口、把握度仓位、涨跌停守卫、T+1、费用、上线版 u_cons 与波段对照都属于交易层执行与仓位，不参与方向判断。旧的 ST加加单票专项模型 V50（12 个版本）已从交易台移除，不再与胜率明细并排展示。</div>
         <div class="grid-stats" id="tr-stats"></div>
         <div class="next-card" id="tr-next"></div>
         <div class="detail-head"><span>逐日成交明细 <span id="tr-detail-scope">—</span></span>
@@ -1231,11 +1230,6 @@ function renderTradeRanges(M) {
   $('tl-fill').style.left = lo.toFixed(2) + '%';
   $('tl-fill').style.width = Math.max(0, hi - lo).toFixed(2) + '%';
   $('tr-period-note').textContent = '生效时段：' + P.start + ' → ' + P.end + ' · 共 ' + P.n + ' 个交易日';
-  /* 模拟时段选的是「做预测的基准日」，不是成交日：必须等次日收盘才能算出对错，
-     所以最远基准日 = 已有次日结算的最后一天；补齐次日收盘后自动往后延长。*/
-  var nd = (M.next_dates || [])[D.length - 1] || '';
-  $('tr-period-bound').textContent = '可回放基准日 ' + (D[0] || '—') + ' → ' + (D[D.length - 1] || '—') +
-    '（对应结算到 ' + (nd || '—') + '）· 回放要等次日收盘才算得出对错，新的收盘补齐后自动延长';
 }
 /* 用户可自由选模拟时段：把起止日期映射到严格样本外日期池的实际交易日索引 */
 function tradePeriod(M) {
@@ -1503,8 +1497,9 @@ var DETAIL_HEAD = ['基准日', 'T+1 预测', 'T+1 对错', 'T+3 预测', 'T+3 �
   '买入股价', '卖出股价', '股数(100股/手)', '成交金额(元)', '佣金(元)', '印花税(元)', '滑点(元)',
   '当日仓位', '当前总资产(元)', '当前总盈亏(元)'];
 /* 趋势预测（T+3 / T+5）只读已冻结的胜率明细逐日数据：tr3_all / tr5_all 概率与 T+3 / T+5 累计涨跌。
-   概率 >0.5 判涨、<=0.5 判跌，严格二值（完全持平算涨）；累计涨跌还没结算写「时间未到」。*/
-var TREND_MAP = null;
+   概率 >0.5 判涨、<=0.5 判跌，严格二值（完全持平算涨）。
+   累计涨跌为空有两种情况：验证日还没到 → 「时间未到」；窗口内有不计分日 → 「不计分」。*/
+var TREND_MAP = null, REPLAY_NEXT_DATES = [];
 function trendRow(date) {
   var X = window.LAB_STD_V2_DETAIL;
   if (!X || !X.days) return null;
@@ -1518,13 +1513,16 @@ function trendPred(row, pidx) {
   var p = row ? row[pidx] : null;
   return p === null || p === undefined ? '—' : (p > 0.5 ? '涨' : '跌');
 }
-function trendJudge(row, pidx, ridx, date, hor) {
+function trendJudge(row, pidx, ridx, i, hnum) {
   if (!row) return '<span class="jbadge">—</span>';
   var p = row[pidx], r = row[ridx];
   if (p === null || p === undefined) return '<span class="jbadge">—</span>';
-  if (r === null || r === undefined || !isFinite(r))
-    return '<span class="jbadge pending" title="基准日 ' + date + ' · ' + hor +
-      ' 收盘后才验证，当前还没有结算数据">时间未到</span>';
+  if (r === null || r === undefined || !isFinite(r)) {
+    // 基准日 i 的 T+h 验证日 = next_dates[i+h-1]；越界说明那天还没到
+    if (i + hnum - 1 >= REPLAY_NEXT_DATES.length)
+      return '<span class="jbadge pending">时间未到</span>';
+    return '<span class="jbadge excluded">不计分</span>';
+  }
   var ok = p > 0.5 ? r >= 0 : r < 0;
   return '<span class="jbadge ' + (ok ? 'pos' : 'neg') + '">' + (ok ? '对' : '错') + '</span>';
 }
@@ -1900,6 +1898,7 @@ function runBacktest(feedback) {
   }
   var M = activeModel(), ST = activeStock(), best = $('tr-version').value,
       pred = (M.preds || {})[best] || '';
+  REPLAY_NEXT_DATES = M.next_dates || [];
   var CFG = (M.confidence || {}), LV = (CFG.levels_oos || {})[defn] || [];
   if (!tradeFreezeGuard(M, best)) return;
   var D = M.dates || [], R = M.ret || [], G = M.gap || [], N = D.length;
@@ -2008,8 +2007,8 @@ function runBacktest(feedback) {
     var h1 = d === 2 ? r >= 0 : (d === 0 ? r < 0 : r >= 0);  // 严格二值：判涨命中 R>=0、判跌命中 R<0
     rows.push([D[i], DIRS[d],
       '<span class="jbadge ' + (h1 ? 'pos' : 'neg') + '">' + (h1 ? '对' : '错') + '</span>',
-      trendPred(TROW, 8), trendJudge(TROW, 8, 2, D[i], 'T+3'),
-      trendPred(TROW, 10), trendJudge(TROW, 10, 3, D[i], 'T+5'),
+      trendPred(TROW, 8), trendJudge(TROW, 8, 2, i, 3),
+      trendPred(TROW, 10), trendJudge(TROW, 10, 3, i, 5),
       pct(g), pct(r), '把握 ' + conf + ' 档', act,
       (delta > 1e-9 && p0925 > 0) ? p0925.toFixed(2) + ' 元' : '—',
       (delta < -1e-9 && p0925 > 0) ? p0925.toFixed(2) + ' 元' : '—',
