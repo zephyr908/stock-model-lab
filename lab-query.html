@@ -574,16 +574,24 @@ function selContext(a, b) {
 // 再用账上现有的钱按前 N 名均分买入；没卖掉的持仓占着钱，不能拿去重复买。
 function buildDays(a, b, C) {
   var days = [], cash = C.cap, pending = [], unknown = 0, turnover = 0, i, k, j;
+  function equityNow() {
+    var eq = cash + unknown, m;
+    for (m = 0; m < pending.length; m++) eq += pending[m].recv;
+    return eq;
+  }
   for (i = a; i <= b; i++) {
     for (k = pending.length - 1; k >= 0; k--)
       if (pending[k].day === i) { cash += pending[k].recv; pending.splice(k, 1); }
-    var out = calcDay(i, C, C.ratio >= 1 ? cash : Math.min(cash, C.cap * C.ratio));
+    var equity = equityNow();
+    var budget = C.ratio >= 1 ? cash : Math.min(cash, equity * C.ratio);
+    var out = calcDay(i, C, budget);
     out.forEach(function (r) {
       cash -= r.cost; turnover += r.cost;
       if (r.recv !== null && r.sellDay !== null) pending.push({ day: r.sellDay, recv: r.recv });
       else if (r.cost > 0) unknown += r.cost;
     });
-    days.push({ i: i, out: out, cash: cash, pending: pending.length });
+    days.push({ i: i, out: out, cash: cash, pending: pending.length,
+                equity: equity, budget: budget });
   }
   var end = cash;
   for (j = 0; j < pending.length; j++) end += pending[j].recv;
