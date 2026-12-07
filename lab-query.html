@@ -74,6 +74,13 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
   font-size:13px;font-weight:600;padding:8px 16px;cursor:pointer}
 .lstab.on{color:var(--accent);border-bottom-color:var(--accent)}
 .lsel{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:flex-end}
+.cks{display:flex;align-items:center;gap:16px;min-height:34px}
+.cks label{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;
+  color:var(--ink);white-space:nowrap}
+.cks input[type=checkbox]{width:15px;height:15px;min-width:15px;accent-color:var(--accent);cursor:pointer}
+.inum{display:flex;align-items:center;gap:6px}
+.inum input{min-width:96px}
+.inum span{font-size:12.5px;color:var(--sub);font-weight:600}
 .srate{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .srate>.fi{grid-column:1 / -1;flex-direction:row;align-items:center;gap:10px;
   padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
@@ -116,6 +123,8 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
   .sr b{font-size:18px}
   .fi select,.fi input,.fi input[type=date],.fi input[type=number]{min-width:0;width:100%;
     font-size:16px;padding:9px 10px}
+  .cks input[type=checkbox]{width:15px;min-width:15px;padding:0}
+  .cks{gap:12px}
   .ctrl>button.primary{grid-column:1 / -1;width:100%;padding:11px 20px;font-size:14px}
   .card>.h{flex-wrap:wrap}
   th,td{padding:8px 9px}
@@ -206,6 +215,13 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
               <option value="selection_score">全市场选股分模型</option>
               <option value="food_portfolio_strategy">食品板块选股交易策略模型</option></select></div>
             <div class="fi"><label for="lq-sel-cap">初始资金</label><input type="number" id="lq-sel-cap" value="100000" min="1000" step="1000"></div>
+            <div class="fi"><label for="lq-sel-ratio">每日使用资金比例上限</label>
+              <div class="inum"><input type="number" id="lq-sel-ratio" value="100" min="1" max="100" step="1"><span>%</span></div></div>
+            <div class="fi fi-wide"><label>排除项</label>
+              <div class="cks">
+                <label for="lq-sel-ex-st"><input type="checkbox" id="lq-sel-ex-st">排除 ST</label>
+                <label for="lq-sel-ex-star"><input type="checkbox" id="lq-sel-ex-star">排除 *ST</label>
+              </div></div>
             <button class="primary" id="lq-sel-run" type="button" disabled>选股</button>
           </div>
         </div>
@@ -369,6 +385,17 @@ function switchTab(t) {
 }
 function yuan(v) { return Number(v).toFixed(2) + ' 元'; }
 function selTop() { var v = Number($('lq-sel-top').value); return (v === 3 || v === 5 || v === 10 || v === 20) ? v : 10; }
+function stKind(s) {
+  var n = s && s.name ? s.name : '';
+  if (n.indexOf('*ST') === 0) return 2;
+  if (n.indexOf('ST') === 0) return 1;
+  return 0;
+}
+function selRatio() {
+  var v = Number($('lq-sel-ratio').value);
+  if (!isFinite(v) || v <= 0) return 1;
+  return Math.min(1, Math.max(0.01, v / 100));
+}
 function selFromIdx(d) {
   // 起始日期落在非交易日就往后顺到第一个交易日，不往回找上一个月
   var D = Q.dates, k;
@@ -412,11 +439,14 @@ function sellStep(buy, os) {
 }
 function sellPrice(buy, os) { return os[sellStep(buy, os)]; }
 function calcDay(i, C, budget) {
-  var ranked = Object.keys(C.SC.scores).sort(function (a, b) {
+  var ranked = Object.keys(C.SC.scores).filter(function (c) { return C.allow[c]; })
+    .sort(function (a, b) {
     return (C.SC.scores[b][i] - C.SC.scores[a][i]) || a.localeCompare(b);
   });
   var codes = C.scoreMode ? ranked.slice(0, C.N) :
-    Object.keys(C.PF.per_stock).filter(function (c) { return C.PF.per_stock[c][i] > 1e-9; });
+    Object.keys(C.PF.per_stock).filter(function (c) {
+      return C.allow[c] && C.PF.per_stock[c][i] > 1e-9;
+    });
   var alloc0 = C.scoreMode ? budget / Math.max(1, codes.length) : 0;
   var out = codes.map(function (c) {
     var st = C.SMAP[c], p = C.SC.px[c] ? C.SC.px[c][i] : [null, null, null];
@@ -444,14 +474,21 @@ function calcDay(i, C, budget) {
 }
 var SELCACHE = null;
 function selContext(a, b) {
-  var PF = null, SMAP = {}, k;
+  var PF = null, SMAP = {}, allow = {}, k;
   for (k = 0; k < Q.strategies.length; k++)
     if (Q.strategies[k].key === 'food_portfolio_strategy') PF = Q.strategies[k];
-  Q.stocks.forEach(function (s) { SMAP[s.code] = s; });
+  var exSt = $('lq-sel-ex-st').checked, exStar = $('lq-sel-ex-star').checked;
+  Q.stocks.forEach(function (s) {
+    SMAP[s.code] = s;
+    var kd = stKind(s);
+    if ((kd === 1 && exSt) || (kd === 2 && exStar)) return;
+    allow[s.code] = 1;
+  });
   var cap = Number($('lq-sel-cap').value);
-  return { SC: Q.selection, PF: PF, SMAP: SMAP,
+  return { SC: Q.selection, PF: PF, SMAP: SMAP, allow: allow,
            scoreMode: $('lq-sel-model').value === 'selection_score',
            N: selTop(), cap: isFinite(cap) && cap >= 1000 ? cap : 100000,
+           exSt: exSt, exStar: exStar, ratio: selRatio(),
            FEE: Q.fee, TAX: Q.tax, SLIP: Q.slip, a: a, b: b };
 }
 // 一个账户从头滚到尾：初始资金只注入一次；每天开盘先收回当天到期的卖出，
@@ -461,7 +498,7 @@ function buildDays(a, b, C) {
   for (i = a; i <= b; i++) {
     for (k = pending.length - 1; k >= 0; k--)
       if (pending[k].day === i) { cash += pending[k].recv; pending.splice(k, 1); }
-    var out = calcDay(i, C, cash);
+    var out = calcDay(i, C, C.ratio >= 1 ? cash : Math.min(cash, C.cap * C.ratio));
     out.forEach(function (r) {
       cash -= r.cost; turnover += r.cost;
       if (r.recv !== null && r.sellDay !== null) pending.push({ day: r.sellDay, recv: r.recv });
@@ -496,6 +533,9 @@ function renderSelStat(S) {
   card.setAttribute('data-used', String(Math.round(S.C.cap * 100) / 100));
   card.setAttribute('data-end', String(Math.round(S.end * 100) / 100));
   card.setAttribute('data-turnover', String(Math.round(S.turnover * 100) / 100));
+  card.setAttribute('data-ex-st', String(S.C.exSt));
+  card.setAttribute('data-ex-star', String(S.C.exStar));
+  card.setAttribute('data-ratio', String(S.C.ratio));
   card.setAttribute('data-profit', String(profit === null ? '' : Math.round(profit * 1000000) / 1000000));
 }
 function runSelection() {
@@ -504,7 +544,7 @@ function runSelection() {
   renderSelDays(a, b);
   var C = selContext(a, b);
   $('lq-sel-top').disabled = !C.scoreMode;
-  var key = [a, b, C.N, C.cap, C.scoreMode].join('|');
+  var key = [a, b, C.N, C.cap, C.scoreMode, C.exSt, C.exStar, C.ratio].join('|');
   if (!SELCACHE || SELCACHE.key !== key) {
     var built = buildDays(a, b, C);
     SELCACHE = { key: key, C: C, a: a, b: b, days: built.days,
@@ -679,7 +719,8 @@ function init() {
   $('lq-sel-run').onclick = runSelection;
   $('lq-sel-top').onchange = runSelection;
   $('lq-sel-model').onchange = runSelection;
-  ['lq-sel-from', 'lq-sel-to', 'lq-sel-cap'].forEach(function (id) { $(id).onchange = runSelection; });
+  ['lq-sel-from', 'lq-sel-to', 'lq-sel-cap', 'lq-sel-ratio',
+   'lq-sel-ex-st', 'lq-sel-ex-star'].forEach(function (id) { $(id).onchange = runSelection; });
   $('lq-sel-day').onchange = renderSelDay;
   $('lq-sel-run').disabled = false;
   $('lq-run').onclick = runQuery;
