@@ -1521,7 +1521,9 @@ function renderVault() {
 window.addEventListener('load', function () { if (window.LAB_ONLINE_VAULT) renderVault(); });
 function updateVault() {
   var st = vaultStock(), v = TRADE.data_vault || {}, FV = TRADE.full_vault || {};
-  var codes = Object.keys(v.stocks || {});
+  var OVl = window.LAB_ONLINE_VAULT;
+  // 清单按线上真实口径（只 002650），不能再拿旧总账的三票 stocks 当"已添加股票"
+  var codes = (OVl && OVl.codes && OVl.codes.length) ? OVl.codes.slice() : Object.keys(v.stocks || {});
   if (!st || !codes.length) return;
   var before = vaultAsOf();
   var key = 'wb_vault_requests', arr = [];
