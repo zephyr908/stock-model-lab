@@ -1787,19 +1787,32 @@ function forwardTrendRow(F) {
   r[8] = t.p3; r[10] = t.p5;
   return r;
 }
-function renderForwardBody(F, C) {
-  var st = F, sh = Number(st.shares || 0), px = Number(st.price_0925 || 0);
-  var amt = Number(st.amount_yuan || 0), tot = Number(st.cost_yuan || 0);
-  // 与导出脚本同口径：佣金 2.5/万、印花税 1/千（仅卖出）、滑点 2/万；按权重分摊到已冻结总费用
-  var w = [2.5 / 10000, sh < 0 ? 1 / 1000 : 0, 2 / 10000], sw = w[0] + w[1] + w[2];
-  var fp = w.map(function (x) { return tot * x / sw; });
+function renderForwardBody(F, C, S) {
+  var st = F, px = Number(st.price_0925 || 0), gap = Number(st.gap || 0);
+  // 前向日的建议动作 / 成交股数 / 金额 / 费用按当前所选交易策略模式的前向一步仓位重算
+  var key = (S && S.modeKey) || 'instant', MD = (st.modes || {})[key] || null;
+  var sh, amt, tot, act, fp;
+  if (MD && isFinite(MD.target) && isFinite(MD.cur_exposure) && isFinite(MD.equity_before)) {
+    var delta = Number(MD.target) - Number(MD.cur_exposure);
+    var eq = Number(MD.equity_before);
+    amt = Math.abs(delta) * eq;
+    sh = px > 0 ? Math.floor(amt / px / 100) * 100 * (delta < 0 ? -1 : 1) : 0;
+    tot = amt * (S.fee + S.slip) + (delta < 0 ? amt * S.tax : 0);
+    act = MD.blocked || (delta > 1e-9 ? '买入' : delta < -1e-9 ? '卖出' : '不动');
+    fp = [amt * S.fee, delta < 0 ? amt * S.tax : 0, amt * S.slip];
+  } else {
+    sh = Number(st.shares || 0);
+    amt = Number(st.amount_yuan || 0); tot = Number(st.cost_yuan || 0);
+    var w = [2.5 / 10000, sh < 0 ? 1 / 1000 : 0, 2 / 10000], sw = w[0] + w[1] + w[2];
+    fp = w.map(function (x) { return tot * x / sw; });
+    act = st.action;
+  }
   var feeSub = '佣金 ' + fp[0].toFixed(2) + ' · 印花税 ' + fp[1].toFixed(2) + ' · 滑点 ' + fp[2].toFixed(2);
-  var gap = Number(st.gap || 0);
   var items = [
     ['模型预测T', DIRS[st.direction_code === undefined ? 1 : Number(st.direction_code)]],
     ['T把握度', (st.level === undefined ? 0 : st.level) + ' 档'],
     ['盘前竞价方向', gap >= 0 ? '涨' : '跌'],
-    ['建议动作', actionText(st.action), 'hi'],
+    ['建议动作', actionText(act), 'hi'],
     ['成交股数', (sh < 0 ? '−' : '') + String(Math.abs(sh)) + ' 股'],
     ['成交价格', px ? px.toFixed(2) + ' 元' : '—', '', '09:30 开盘价'],
     ['成交金额', amt.toFixed(0) + ' 元'],
@@ -1814,7 +1827,7 @@ function renderForwardBody(F, C) {
 function renderStrategyBody(S, C) {
   var sel = STRATEGY_DATE, nd = S.M.next_dates || [], j = nd.indexOf(sel);
   var HIST = TRADE.forward_strategy_history || {};
-  if (j < 0 && HIST[sel]) return renderForwardBody(HIST[sel], C);
+  if (j < 0 && HIST[sel]) return renderForwardBody(HIST[sel], C, S);
   var note = '方向取已冻结预测串、价格取当日 09:30 开盘价，未使用该日收益或结果；' +
              '股数按整手 100 股换算。本页是历史回放，不产生真实世界的前向交易信号。';
   if (j < 0 || C.max < sel) {
@@ -2193,7 +2206,8 @@ function runBacktest(feedback) {
   renderStrategyCard({ M: M, P: P, D: D, G: G, pred: pred, LV: LV, tab: tab,
     sellFrac: sellFrac, confOn: confOn, gate: gate, buyMode: buyMode, gf: gf,
     limitOn: limitOn, fee: fee, tax: tax, slip: slip, equity: equity, exposure: exposure,
-    exBefore: exBefore, eqBefore: eqBefore, capOn: capOn, CAPS: CAPS, uconsOn: uconsOn, UT: UT, utName: utName });
+    exBefore: exBefore, eqBefore: eqBefore, capOn: capOn, CAPS: CAPS, uconsOn: uconsOn, UT: UT, utName: utName,
+    modeKey: modeKey });
   if (feedback) {
     $('tr-note').textContent = '✓ ' + new Date().toLocaleTimeString('zh-CN', { hour12: false }) +
       ' 已回测 · ' + P.start + '→' + P.end + ' · 期末 ' + (equity / 10000).toFixed(2) + '万 / 收益 ' + pct(total) +
