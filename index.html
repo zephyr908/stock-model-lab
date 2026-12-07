@@ -308,115 +308,9 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
 <div class="tabs" id="tabs">
   <button class="tab on" data-tab="gain">模拟收益</button>
   <button class="tab" data-tab="metrics">胜率明细</button>
-  <button class="tab" data-tab="lab" id="tab-lab-btn" hidden>模型实验室</button>
-</div>
-<div class="km-wrap" id="km-wrap" hidden>
-  <div class="km-h">重要指标一览 · 当前版本三项胜率 / ST加加专项近两年 / V50 主成绩</div>
-  <div class="km-bar" id="key-metrics"></div>
 </div>
 <div class="layout">
   <main>
-   <div id="tab-lab" hidden>
-    <div class="btnbar" style="margin:0 0 12px">
-      <button id="ver-open" type="button">可选版本 <span id="vn"></span> · 当前 <b id="ver-cur">—</b> ▾</button>
-      <span class="note tip-only" id="ver-summary" style="margin:0"></span>
-    </div>
-    <div class="card" id="sel-card"></div>
-
-    <div class="card">
-      <h2 id="lab-params-h">参数控件</h2>
-      <div class="desc tip-only" id="lab-params-desc">覆盖判分口径、模型与规则、测试集三类中全部可调参数。改动后点「运行测试」重算；带「模型」标记的参数只对可复现规则族生效。</div>
-      <div class="ctrl-groups" id="ctrl-groups"></div>
-      <div class="btnbar">
-        <button class="primary" id="run">运行测试</button>
-        <button class="ghost" id="reset">恢复默认</button>
-        <label class="ck"><input type="checkbox" id="recompute" checked> 用参数实时重算模型预测</label>
-        <label class="ck"><input type="checkbox" class="tk" value="0" checked>002650</label>
-        <label class="ck"><input type="checkbox" class="tk" value="1" checked>002397</label>
-        <label class="ck"><input type="checkbox" class="tk" value="2" checked>603027</label>
-        <span class="note" id="run-note" style="margin:0"></span>
-      </div>
-      <div class="note tip-only" id="integ"></div>
-    </div>
-
-    <div class="card" id="std-v2-card">
-      <h2>最新口径 v2 · 训练池 / 考核池全套指标 <span class="badge" id="std-v2-badge">最新</span></h2>
-      <div class="desc tip-only" id="std-v2-desc">按 2026-12-07 定的标准：训练池上市到 2026-09-30、考核池 2026-10 起；严格二值判分（完全持平算涨）；2% 分大小波动；预测模型一律不看盘前竞价，竞价只做同向/反向对照。即时预测训练池与考核池各 9 项，趋势预测各 3 项，每格带样本数与可信区间。</div>
-      <div class="btnbar" style="margin:0 0 10px">
-        <label class="ck" id="std-ins-lab">即时模型 <select id="std-ins-sel" style="width:140px"></select></label>
-        <label class="ck">趋势周期 <select id="std-h-sel" style="width:90px"><option value="T+3">T+2</option><option value="T+5">T+4</option></select></label>
-        <label class="ck" id="std-tr-lab">趋势模型 <select id="std-tr-sel" style="width:140px"></select></label>
-        <span class="note" id="std-v2-unified" style="margin:0"></span>
-        <span class="note" id="std-v2-cv" style="margin:0"></span>
-      </div>
-      <div class="note" id="std-v2-meta"></div>
-      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">即时预测 T <span class="note" id="std-v2-ins-name"></span></div>
-      <div class="scroll"><table class="v2-tbl" id="std-ins-tbl"></table></div>
-      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">趋势预测 <span id="std-h-label">T+2</span> <span class="note" id="std-v2-tr-name"></span></div>
-      <div class="scroll"><table class="v2-tbl" id="std-tr-tbl"></table></div>
-      <div class="note tip-only" id="std-v2-note">胜率高于五成标红、低于五成标绿（沿用网页涨跌色）；可信区间为 Wilson 95%，样本小的时候区间会很宽，不能当定论。默认版本按训练池 5 折门禁选，不拿考核池成绩挑模型。</div>
-    </div>
-
-    <div class="card" id="res-card">
-      <h2>测试结果 · 总 / 小波动 / 大波动三项胜率 <span class="badge" id="res-badge"></span></h2>
-      <div class="desc tip-only" id="res-desc"></div>
-      <div id="res-warn"></div>
-      <div class="grid-stats" id="res-stats"></div>
-      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">分组明细（按轮 / 按票 / 按跳空分档 / 大波动）</div>
-      <div class="scroll"><table id="detail-tbl"></table></div>
-    </div>
-
-    <div class="card">
-      <h2 id="lab-vers-h">全部版本横向对照 · 总胜率 / 小波动胜率 / 大波动胜率</h2>
-      <div class="desc tip-only" id="lab-vers-desc">每版都明确标注三项：总胜率、小波动胜率（|ret| ≤ 大波动线）、大波动胜率（|ret| &gt; 大波动线），两者互补且各带子样本数。当时口径成绩使用各版自己的 12 轮冻结批次与判分口径；统一口径回放统一为 1% 容错，方便跨版本比较。各版随机日批次不同，绝对值不可直接当能力排序。</div>
-      <div class="scroll"><table id="ver-tbl"></table></div>
-      <div class="note tip-only" id="lab-vers-note">大波动胜率同样必须减掉子样本常数基线；口径放宽抬高的是基线，不是预测能力。</div>
-    </div>
-
-    <div class="card">
-      <h2 id="lab-query-h">单条预测查询</h2>
-      <div class="desc tip-only" id="lab-query-desc">选一个历史回放日与标的，查看当前版本 + 当前参数给出的方向、依据分档与实际次日涨跌幅。</div>
-      <div class="btnbar" style="margin:0 0 10px">
-        <select id="q-date" style="border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-size:12.5px"></select>
-        <select id="q-ticket" style="border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-size:12.5px">
-          <option value="0">002650 ST加加</option><option value="1">002397 梦洁股份</option><option value="2">603027 千禾味业</option>
-        </select>
-        <button id="q-run">查询</button>
-      </div>
-      <div id="q-out"></div>
-    </div>
-
-    <div class="card">
-      <h2 id="lab-reg-h">未来版本登记 <span class="badge gold">可扩展</span></h2>
-      <div class="desc tip-only" id="lab-reg-desc">版本注册表在同目录 <code>versions.json</code>，网页加载时自动合并；追加一条 <code>versions[]</code> 即出现在左侧可选版本里，无需改本页代码。也可以在这里粘贴一条版本 JSON 临时加入（仅本次会话）。</div>
-      <div class="kv" id="reg-kv"></div>
-      <textarea id="reg-json" placeholder='{"id":"V29","title":"新版本","family":"lut2","regime":"tolerance1","rule":"breadthgap_3x5","cfg":{"c1":"gap","c2":"breadth","n1":5,"n2":3,"bins_param":"breadth_bins"},"then":{"rate":0.0,"bigmove_rate":0.0},"common":{"rate":0.0,"bigmove_rate":0.0}}'></textarea>
-      <div class="btnbar">
-        <button id="reg-add">登记到可选版本</button>
-        <button class="ghost" id="reg-tpl">填入模板</button>
-        <span class="note" id="reg-msg" style="margin:0"></span>
-      </div>
-      <div class="note tip-only" id="lab-reg-note">可复现规则族：<code>lut1</code>（单维多数类查表）/ <code>lut2</code>（二维查表）/ <code>abstain</code>（跳空阈值弃权）。<code>frozen_only</code> 只回放冻结预测，<code>archive</code> 为档案版。新版本若带 12 轮冻结文件，给 <code>frozen_idx</code>（行号数组）与 <code>frozen_dir</code>（0跌/1平/2涨/3弃权等长字符串）即可完整回放。</div>
-    </div>
-
-    <div class="card" id="sp-card">
-      <h2>ST加加单票专项 · V34 → V50 与近两年全量验证 <span class="badge gold">独立口径</span></h2>
-      <div class="desc tip-only" id="sp-scope"></div>
-      <div class="warn tip-only" id="lab-sp-warn">该区为单票全周期口径（每天 1 条、3041 个基准日），与上方三票 / 两票 1395 行回放矩阵、24 版版本表不同口径，禁止横向比较；V34–V50 不注册进版本表。</div>
-      <div class="grid-stats" id="sp-stats"></div>
-      <div class="kv" id="sp-kv"></div>
-      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">近两年 487 条：总 / 小波动 / 大波动三项胜率（先冻结后判分）</div>
-      <div class="scroll"><table id="sp-three-tbl"></table></div>
-      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">V50 主成绩与三个独立样本外口径复核</div>
-      <div class="scroll"><table id="sp-recheck-tbl"></table></div>
-      <div class="note tip-only" id="sp-recheck-note"></div>
-      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">专项 17 轮迭代轨迹</div>
-      <div class="scroll"><table id="sp-trace-tbl"></table></div>
-      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">两条路新信息源：大波动子样本判别力（AUC）</div>
-      <div class="scroll"><table id="sp-dims-tbl"></table></div>
-      <div class="note tip-only" id="sp-verdict"></div>
-    </div>
-   </div><!-- /tab-lab -->
 
    <div id="tab-trade">
     <div id="tr-pane-gain">
@@ -530,16 +424,6 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
    </div><!-- /tr-pane-metrics -->
    </div><!-- /tab-trade -->
   </main>
-</div>
-
-<div class="modal" id="ver-modal" hidden>
-  <div class="modal-box">
-    <div class="modal-h">
-      <b data-tip="">选择模型版本 <span id="vn2"></span> <span class="note tip-only" id="vn2-hint">共 24 版 · 点一版即切换并关闭</span></b>
-      <button class="ghost" id="ver-close">关闭 ✕</button>
-    </div>
-    <div class="vlist" id="vlist"></div>
-  </div>
 </div>
 
 <div class="modal" id="std-detail-modal" hidden>
@@ -1218,16 +1102,10 @@ function trNum(id, dflt) {
 }
 /* 顶层只有两个板块：模拟收益（默认） / 胜率明细；模型实验室由页头按钮进入（用户 2026-12-07 15:08 明令去掉「模拟交易台」这一层）。*/
 function switchTab(name) {
-  var lab = name === 'lab';
-  $('tab-lab').hidden = !lab;
-  $('tab-trade').hidden = lab;
-  $('km-wrap').hidden = !lab;
-  $('tab-lab-btn').hidden = !lab;
-  $('lab-toggle').textContent = lab ? '← 返回模拟收益' : '模型实验室';
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
     b.classList.toggle('on', b.getAttribute('data-tab') === name);
   });
-  if (!lab) switchTradePane(name === 'metrics' ? 'metrics' : 'gain');
+  switchTradePane(name === 'metrics' ? 'metrics' : 'gain');
   return false;
 }
 /* 只切两个板块的 hidden，不动顶层标签与交易台控件绑定。*/
@@ -2309,13 +2187,11 @@ function resetTradeDefaults() {
 function boot() {
   /* 坑 AO：分享链接带 ?sharecode=，站内跳转也必须带上，否则网关 403 */
   if ($('dash-link')) $('dash-link').href = 'dashboard.html' + (location.search || '');
-  renderHeader(); renderVersions(); renderSel(); renderControls(); renderQuery(); renderReg(); renderSpecialLab();
   initTradeTab();
-  applyVersionParams(); integrity(); run();
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
     b.onclick = function () { switchTab(b.getAttribute('data-tab')); };
   });
-  $('lab-toggle').onclick = function () { switchTab($('tab-lab').hidden ? 'lab' : 'gain'); };
+  $('lab-toggle').onclick = function () { location.href = 'lab-query.html' + (location.search || ''); };
   /* 自选交易日策略：日历收进弹窗，日历格 / 月份按钮 / 日期框事件委托到弹窗容器 */
   $('cal-modal-body').onclick = function (e) {
     var b = e.target;
@@ -2383,54 +2259,10 @@ function boot() {
   $('tr-slider-to').oninput = function () { onTradeSlider('to'); };
   $('tr-date-from').onchange = function () { onTradeDate('from'); };
   $('tr-date-to').onchange = function () { onTradeDate('to'); };
-  $('run').onclick = function () { run(true); };
-  $('ver-open').onclick = openVerModal;
-  $('ver-close').onclick = closeVerModal;
-  $('ver-modal').onclick = function (e) { if (e.target === $('ver-modal')) closeVerModal(); };
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { closeVerModal(); $('vault-scope-modal').hidden = true; closeCalendarModal(); }
-  });
-  $('q-run').onclick = query;
-  $('reset').onclick = function () { applyVersionParams(); run(); };
-  $('recompute').onchange = run;
-  Array.prototype.forEach.call(document.querySelectorAll('.tk'), function (x) { x.onchange = run; });
-  $('reg-tpl').onclick = function () {
-    $('reg-json').value = JSON.stringify({
-      id: 'V29', title: '新版本名称', family: 'lut2', rule: 'breadthgap_3x5',
-      regime: 'tolerance1', coverage: '全覆盖·禁止弃权', seed: 20261219, reproducible: true,
-      cfg: { c1: 'gap', c2: 'breadth', n1: 5, n2: 3, bins_param: 'breadth_bins' },
-      params: { gap_bins: 5, breadth_bins: 3, lut_min_samples: 5 },
-      then: { rate: null, bigmove_rate: null }, common: { rate: null, bigmove_rate: null }
-    }, null, 2);
-  };
   switchTab('gain');
-  $('reg-add').onclick = function () {
-    try {
-      var o = JSON.parse($('reg-json').value);
-      if (!o.id) throw new Error('缺少 id');
-      if (VERS.some(function (v) { return v.id === o.id; })) throw new Error('id 已存在');
-      if (o.family === 'lut1' || o.family === 'lut2' || o.family === 'abstain') o.reproducible = true;
-      o.params = Object.assign({}, DEFAULTS, o.params || {});
-      if (o.reproducible && o.cfg) {
-        o.params.gap_bins = o.cfg.n1 || o.params.gap_bins;
-        if (o.cfg.bins_param) o.params[o.cfg.bins_param] = o.cfg.n2 || 3;
-      }
-      VERS.push(o); SEL = o.id;
-      renderVersions(); applyVersionParams(); renderSel(); renderReg(); run();
-      $('reg-msg').textContent = o.id + ' 已加入可选版本（本次会话有效；要长期保留请写入 versions.json）。';
-    } catch (e) { $('reg-msg').textContent = '登记失败：' + e.message; }
-  };
 }
 /* 说明不直接列出：控件 / 标题悬停才显示补充说明，动态文案自动同步进 data-tip */
 var TIP_MAP = [
-  { host: '#sel-card h2', src: ['#sel-card .desc.tip-only', '#sel-card .note.tip-only'] },
-  { host: '#lab-params-h', src: ['#lab-params-desc', '#integ'] },
-  { host: '#res-card h2', src: ['#res-desc', '#res-warn'] },
-  { host: '#lab-vers-h', src: ['#lab-vers-desc', '#lab-vers-note'] },
-  { host: '#lab-query-h', src: ['#lab-query-desc', '#q-out .note.tip-only'] },
-  { host: '#lab-reg-h', src: ['#lab-reg-desc', '#lab-reg-note'] },
-  { host: '#sp-card h2', src: ['#sp-scope', '#lab-sp-warn', '#sp-recheck-note', '#sp-verdict'] },
-  { host: '#ver-modal .modal-h b', src: ['#vn2-hint'] },
   { host: '#tr-res-card h2', src: ['#tr-desc'] },
   { host: '#vault-scope-modal .modal-h b', src: ['#vault-note'] },
   { host: '.period-cg .h', src: ['#tr-period-note'] },
@@ -2474,26 +2306,8 @@ new MutationObserver(function () {
 boot();
 /* special-data.js 由 document.write 注入，可能在 boot 之后才加载完成 */
 window.addEventListener('load', function () {
-  if (window.LAB_SPECIAL) renderSpecialLab();
   if (window.LAB_TRADE) { TRADE = window.LAB_TRADE; initTradeTab(); }
 });
-fetch('versions.json' + (location.search || ''), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (reg) {
-  (reg.versions || []).forEach(function (nv) {
-    var k = -1; VERS.forEach(function (v, i) { if (v.id === nv.id) k = i; });
-    if (k >= 0) Object.assign(VERS[k], nv); else {
-      nv.params = Object.assign({}, DEFAULTS, nv.params || {});
-      if (nv.family === 'lut1' || nv.family === 'lut2' || nv.family === 'abstain') nv.reproducible = true;
-      VERS.push(nv);
-    }
-  });
-  renderVersions(); applyVersionParams(); renderSel(); renderReg(); integrity(); run();
-  if (window.LAB_SPECIAL) renderSpecialLab();
-  if (window.LAB_TRADE) { TRADE = window.LAB_TRADE; initTradeTab(); }
-}).catch(function () { /* 单文件部署时无注册表也能跑 */
-  if (window.LAB_SPECIAL) renderSpecialLab();
-  if (window.LAB_TRADE) { TRADE = window.LAB_TRADE; initTradeTab(); }
-});
-
 /* ============ 最新口径 v2：训练池 / 考核池全套指标 ============ */
 function horLabel(h) { return { 'T+3': 'T+2', 'T+5': 'T+4' }[h] || h; }
 function stdV2Panel(S, c) {
@@ -2584,10 +2398,6 @@ function renderStdV2() {
   var S = window.LAB_STD_V2;
   if (!S) return;
   window.__stdV2Done = true;
-  stdV2Panel(S, { ins: 'std-ins-sel', h: 'std-h-sel', tr: 'std-tr-sel',
-    insTbl: 'std-ins-tbl', trTbl: 'std-tr-tbl', meta: 'std-v2-meta', cv: 'std-v2-cv',
-    hLabel: 'std-h-label', insName: 'std-v2-ins-name', trName: 'std-v2-tr-name',
-    insLab: 'std-ins-lab', trLab: 'std-tr-lab', unified: 'std-v2-unified' });
   stdV2Panel(S, { ins: 'trv2-ins-sel', h: 'trv2-h-sel', tr: 'trv2-tr-sel',
     insTbl: 'trv2-ins-tbl', trTbl: 'trv2-tr-tbl', meta: 'trv2-meta', cv: 'trv2-cv',
     hLabel: 'trv2-h-label', insName: 'trv2-ins-name', trName: 'trv2-tr-name',
