@@ -74,15 +74,22 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
   font-size:13px;font-weight:600;padding:8px 16px;cursor:pointer}
 .lstab.on{color:var(--accent);border-bottom-color:var(--accent)}
 .lsel{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:flex-end}
-.srate{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:flex-end}
-.sr{display:flex;flex-direction:column;gap:5px}
-.sr span{font-size:12px;color:var(--sub);font-weight:600}
-.sr b{font-size:15px;font-weight:650;color:var(--ink);white-space:nowrap}
+.srate{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.srate>.fi{grid-column:1 / -1;flex-direction:row;align-items:center;gap:10px;
+  padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.srate>.fi label{font-size:12.5px}
+.sr{display:flex;flex-direction:column;justify-content:center;gap:8px;
+  padding:15px 16px;border:1px solid var(--line);border-radius:10px;
+  background:linear-gradient(180deg,#fff,#f8fafc);box-shadow:var(--shadow)}
+.sr span{font-size:12px;color:var(--sub);font-weight:600;letter-spacing:.2px}
+.sr b{font-size:21px;font-weight:700;color:var(--ink);line-height:1.25;white-space:nowrap}
+.sr b.pn-pos{color:var(--up)}
+.sr b.pn-neg{color:var(--down)}
 .h-left{display:flex;align-items:center;gap:10px;min-width:0}
 .h-left select{border:1px solid var(--line);border-radius:7px;padding:6px 10px;
   font-size:12.5px;font-weight:600;color:var(--ink);background:#fff;min-width:0;max-width:170px}
 .sel-empty{padding:28px 12px;text-align:center;color:var(--sub);font-size:12.5px}
-@media(max-width:900px){table{min-width:980px}#lq-sel-tbl{min-width:1180px}}
+@media(max-width:900px){table{min-width:980px}#lq-sel-tbl{min-width:1360px}}
 @media(max-width:820px){
   header{padding:16px 0 14px}
   .hdr-row{padding:0 14px;flex-wrap:wrap;gap:8px}
@@ -101,7 +108,10 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
   .ctrl,.lsel,.srate{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .fi-wide{grid-column:1 / -1}
   .lsel>.fi-wide,.lsel>button.primary{grid-column:1 / -1}
-  .srate>.fi{min-width:0}
+  .srate>.fi{min-width:0;grid-column:1 / -1}
+  .srate>.fi select{width:auto;min-width:112px;flex:0 0 auto}
+  .sr{padding:12px 13px}
+  .sr b{font-size:18px}
   .fi select,.fi input,.fi input[type=date],.fi input[type=number]{min-width:0;width:100%;
     font-size:16px;padding:9px 10px}
   .ctrl>button.primary{grid-column:1 / -1;width:100%;padding:11px 20px;font-size:14px}
@@ -378,11 +388,12 @@ function renderSelDays(a, b) {
 }
 function renderSelHead() {
   $('lq-sel-head').innerHTML = '<tr>' +
-    '<th style="width:14%">股票</th><th style="width:8%">选股分</th><th style="width:9%">买入股数</th>' +
-    '<th style="width:11%">买入金额</th><th style="width:9%">T+1开盘价</th>' +
-    '<th style="width:9%">T+2开盘价</th><th style="width:9%">T+3开盘价</th>' +
-    '<th style="width:9%">最终选股结果</th><th style="width:12%">最终卖出金额</th>' +
-    '<th style="width:10%">最终收益率</th></tr>';
+    '<th style="width:14%">股票</th><th style="width:7%">选股分</th><th style="width:8%">买入股数</th>' +
+    '<th style="width:7%">买入价</th><th style="width:10%">买入金额</th>' +
+    '<th style="width:7%">T+1开盘价</th><th style="width:7%">T+2开盘价</th>' +
+    '<th style="width:7%">T+3开盘价</th><th style="width:8%">最终选股结果</th>' +
+    '<th style="width:7%">卖出价</th><th style="width:10%">最终卖出金额</th>' +
+    '<th style="width:8%">最终收益率</th></tr>';
 }
 function price(v) { return (v === null || v === undefined || !isFinite(v)) ? '—' : Number(v).toFixed(2); }
 function sellPrice(buy, os) {
@@ -490,8 +501,10 @@ function renderDay(out, i, C) {
       '" data-shares="' + r.shares + '"><td><span class="code">' + esc(r.label) +
       '</span><span class="grp">' + esc(r.sub || '') + '</span></td><td>' +
       (r.score === null ? '—' : Number(r.score).toFixed(4)) + '</td><td>' + r.shares +
-      '</td><td>' + yuan(r.cost) + '</td><td>' + price(r.os[0]) + '</td><td>' + price(r.os[1]) +
-      '</td><td>' + price(r.os[2]) + '</td><td>' + v + '</td><td>' +
+      '</td><td>' + price(r.buy) + '</td><td>' + yuan(r.cost) +
+      '</td><td>' + price(r.os[0]) + '</td><td>' + price(r.os[1]) +
+      '</td><td>' + price(r.os[2]) + '</td><td>' + v +
+      '</td><td>' + price(r.sell) + '</td><td>' +
       (r.recv === null ? '—' : yuan(r.recv)) + '</td><td>' + rt + '</td></tr>';
   }).join('');
   $('lq-sel-empty').hidden = out.length > 0;
