@@ -60,6 +60,30 @@ td .grp{color:var(--sub);font-size:11px;font-weight:500;margin-left:6px}
   font-size:12.5px;font-weight:600;color:var(--ink);background:#fff}
 .pager input{width:62px;text-align:center}
 @media(max-width:900px){table{min-width:980px}}
+@media(max-width:820px){
+  header{padding:16px 0 14px}
+  .hdr-row{padding:0 14px;flex-wrap:wrap;gap:8px}
+  header h1{font-size:19px}
+  .hdr-lab{padding:7px 12px}
+  .wrap{padding:14px 14px 32px}
+  .card>.h,.card>.body{padding-left:13px;padding-right:13px}
+  .ctrl{gap:10px 12px}
+  .fi{min-width:0}
+  .scroll{-webkit-overflow-scrolling:touch}
+  .pager .info{flex-basis:100%;margin-right:0}
+}
+@media(max-width:560px){
+  .ctrl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .fi-wide{grid-column:1 / -1}
+  .fi select,.fi input,.fi input[type=date],.fi input[type=number]{min-width:0;width:100%;
+    font-size:16px;padding:9px 10px}
+  .ctrl>button.primary{grid-column:1 / -1;width:100%;padding:11px 20px;font-size:14px}
+  .card>.h{flex-wrap:wrap}
+  th,td{padding:8px 9px}
+  .pager{gap:6px}
+  .pager select,.pager input{font-size:16px;padding:7px 9px}
+  button.ghost{padding:8px 12px;font-size:13px}
+}
 </style>
 </head>
 <body>
@@ -72,14 +96,23 @@ td .grp{color:var(--sub);font-size:11px;font-weight:500;margin-left:6px}
     <div class="h"><h2>查询条件</h2></div>
     <div class="body">
       <div class="ctrl">
-        <div class="fi"><label for="lq-judge">判断模型</label><select id="lq-judge"></select></div>
-        <div class="fi"><label for="lq-strategy">交易策略模型</label><select id="lq-strategy"></select></div>
+        <div class="fi fi-wide"><label for="lq-judge">判断模型</label><select id="lq-judge">
+          <option value="unified_v2">统一模型 v2</option>
+          <option value="momentum">动量分档模型</option>
+          <option value="always_down">常数跌基线</option></select></div>
+        <div class="fi fi-wide"><label for="lq-strategy">交易策略模型</label><select id="lq-strategy">
+          <option value="instant">即时策略模式</option>
+          <option value="t2">T+2策略模式</option>
+          <option value="t4">T+4策略模式</option>
+          <option value="u_cons">上线版 u_cons</option>
+          <option value="uw_zero">u_cons + 披露窗口空仓</option>
+          <option value="uhw_zero">竞价只动一半 + 披露窗口空仓</option></select></div>
         <div class="fi"><label for="lq-from">模拟时间段</label><input type="date" id="lq-from"></div>
         <div class="fi"><label for="lq-to">至</label><input type="date" id="lq-to"></div>
         <div class="fi"><label for="lq-cap">初始资金</label><input type="number" id="lq-cap" value="100000" min="1000" step="1000"></div>
         <div class="fi"><label for="lq-order">排序方向</label><select id="lq-order">
           <option value="desc">倒序</option><option value="asc">正序</option></select></div>
-        <button class="primary" id="lq-run" type="button">查询</button>
+        <button class="primary" id="lq-run" type="button" disabled>查询</button>
       </div>
     </div>
   </div>
@@ -102,11 +135,11 @@ td .grp{color:var(--sub);font-size:11px;font-weight:500;margin-left:6px}
     </div>
   </div>
 </div>
-<script>document.write('<script src="lab-query-data.js' + (location.search || '') + '"><\/script>');</script>
+<script>window.LQ_DATA_READY=false;(function(){var s=document.createElement('script');s.src='lab-query-data.js'+(location.search||'');s.onload=function(){window.LQ_DATA_READY=true};s.onerror=function(){window.LQ_DATA_ERROR=true};document.head.appendChild(s)})();</script>
 <script>
 /* 股票收益明细查询：判断模型 / 交易策略模型 / 模拟时段选好后，
    用与模拟交易台同一套统一时钟引擎（T+1、涨跌停守卫、费用同口径）逐只回放真实日线。*/
-var Q = window.LAB_STOCK_QUERY || null;
+var Q = null, BOUND = false;
 var $ = function (id) { return document.getElementById(id); };
 function esc(s) { return String(s === undefined || s === null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
@@ -275,7 +308,9 @@ function go(w) {
   render();
 }
 function init() {
-  if (!Q) return;
+  Q = window.LAB_STOCK_QUERY || null;
+  if (!Q || BOUND) return;
+  BOUND = true;
   $('lq-judge').innerHTML = Q.judging.map(function (x) {
     return '<option value="' + esc(x.key) + '">' + esc(x.label) + '</option>'; }).join('');
   $('lq-strategy').innerHTML = Q.strategies.map(function (x) {
@@ -300,9 +335,11 @@ function init() {
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') location.href = 'index.html' + (location.search || '');
   });
+  $('lq-run').disabled = false;
 }
 init();
-window.addEventListener('load', function () { if (!Q) { Q = window.LAB_STOCK_QUERY; init(); } });
+window.addEventListener('load', init);
+var INIT_TIMER = setInterval(function () { init(); if (BOUND) clearInterval(INIT_TIMER); }, 300);
 </script>
 </body>
 </html>
