@@ -291,6 +291,23 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
       <div class="note tip-only" id="integ"></div>
     </div>
 
+    <div class="card" id="std-v2-card">
+      <h2>最新口径 v2 · 训练池 / 考核池全套指标 <span class="badge" id="std-v2-badge">最新</span></h2>
+      <div class="desc tip-only" id="std-v2-desc">按 2026-12-07 定的标准：训练池上市到 2026-09-30、考核池 2026-10 起；严格二值判分（完全持平算涨）；2% 分大小波动；预测模型一律不看盘前竞价，竞价只做同向/反向对照。即时预测训练池与考核池各 9 项，趋势预测各 3 项，每格带样本数与可信区间。</div>
+      <div class="btnbar" style="margin:0 0 10px">
+        <label class="ck">即时模型 <select id="std-ins-sel" style="width:140px"></select></label>
+        <label class="ck">趋势周期 <select id="std-h-sel" style="width:90px"><option value="T+3">T+3</option><option value="T+5">T+5</option></select></label>
+        <label class="ck">趋势模型 <select id="std-tr-sel" style="width:140px"></select></label>
+        <span class="note" id="std-v2-cv" style="margin:0"></span>
+      </div>
+      <div class="note" id="std-v2-meta"></div>
+      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">即时预测 T+1 <span class="note" id="std-v2-ins-name"></span></div>
+      <div class="scroll"><table id="std-ins-tbl"></table></div>
+      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">趋势预测 <span id="std-h-label">T+3</span> <span class="note" id="std-v2-tr-name"></span></div>
+      <div class="scroll"><table id="std-tr-tbl"></table></div>
+      <div class="note tip-only" id="std-v2-note">胜率高于五成标红、低于五成标绿（沿用网页涨跌色）；可信区间为 Wilson 95%，样本小的时候区间会很宽，不能当定论。默认版本按训练池 5 折门禁选，不拿考核池成绩挑模型。</div>
+    </div>
+
     <div class="card" id="res-card">
       <h2>测试结果 · 总 / 小波动 / 大波动三项胜率 <span class="badge" id="res-badge"></span></h2>
       <div class="desc tip-only" id="res-desc"></div>
@@ -508,6 +525,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
 <script>document.write('<script src="lab-data.js' + (location.search || '') + '"><\/script>');</script>
 <script>document.write('<script src="special-data.js' + (location.search || '') + '"><\/script>');</script>
 <script>document.write('<script src="trade-data.js' + (location.search || '') + '"><\/script>');</script>
+<script>document.write('<script src="std-metrics-v2.js' + (location.search || '') + '"><\/script>');</script>
 <script>
 /* ============ 基础数据 ============ */
 var D = window.LAB_DATA || {};
@@ -2111,6 +2129,61 @@ fetch('versions.json' + (location.search || ''), { cache: 'no-store' }).then(fun
   if (window.LAB_SPECIAL) renderSpecialLab();
   if (window.LAB_TRADE) { TRADE = window.LAB_TRADE; initTradeTab(); }
 });
+
+/* ============ 最新口径 v2：训练池 / 考核池全套指标 ============ */
+function renderStdV2() {
+  if (window.__stdV2Done) return;
+  var S = window.LAB_STD_V2;
+  if (!S) return;
+  window.__stdV2Done = true;
+  var el = function (id) { return document.getElementById(id); };
+  var pct = function (v) { return (v === null || v === undefined || !isFinite(v)) ? '--' : (v * 100).toFixed(2) + '%'; };
+  var wid = function (a) { return (a && a.length === 2 && isFinite(a[0]) && isFinite(a[1])) ? (a[0] * 100).toFixed(1) + '~' + (a[1] * 100).toFixed(1) + '%' : '--'; };
+  var num = function (v) { return (v === null || v === undefined || !isFinite(v)) ? '--' : String(v); };
+  var opts = function (sel, keys, cur) {
+    sel.innerHTML = keys.map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + k + '</option>'; }).join('');
+  };
+  var cells = function (c) {
+    var v = c && c['胜率'];
+    var cl = (v === null || v === undefined || !isFinite(v)) ? '' : (v >= 0.5 ? ' class="pos"' : ' class="neg"');
+    return '<td' + cl + '><b>' + pct(v) + '</b></td><td>' + num(c && c.n) + '</td><td>' + wid(c && c.Wilson95) + '</td>';
+  };
+  var table = function (id, rows, keys) {
+    var h = '<thead><tr><th>指标</th><th>训练池胜率</th><th>n</th><th>Wilson 95%</th><th>考核池胜率</th><th>n</th><th>Wilson 95%</th></tr></thead><tbody>';
+    keys.forEach(function (k) {
+      h += '<tr><td><b>' + k + '</b></td>' + cells(rows[k]['训练池']) + cells(rows[k]['考核池']) + '</tr>';
+    });
+    el(id).innerHTML = h + '</tbody>';
+  };
+  var ins = el('std-ins-sel'), hs = el('std-h-sel'), trs = el('std-tr-sel');
+  opts(ins, Object.keys(S['即时预测']), S['默认']['即时预测']);
+  var fillTrend = function () {
+    var h = hs.value, ks = Object.keys(S['趋势预测'][h]);
+    var keep = trs.value;
+    opts(trs, ks, ks.indexOf(keep) >= 0 ? keep : (ks.indexOf(S['默认']['趋势预测']) >= 0 ? S['默认']['趋势预测'] : ks[0]));
+    el('std-h-label').textContent = h;
+  };
+  fillTrend();
+  var draw = function () {
+    var ik = ins.value, hk = hs.value, tk = trs.value;
+    table('std-ins-tbl', S['即时预测'][ik], S['指标行']['即时预测']);
+    table('std-tr-tbl', S['趋势预测'][hk][tk], S['指标行']['趋势预测']);
+    el('std-v2-ins-name').textContent = '· ' + ik;
+    el('std-v2-tr-name').textContent = '· ' + tk;
+    var cv = S['门禁'] || {};
+    el('std-v2-cv').textContent = '训练池 5 折：即时 ' + ik + ' ' + ((cv[ik] || {}).stable || 0) + '/5，趋势 ' + tk + ' ' + ((cv[tk] || {}).stable || 0) + '/5';
+  };
+  var m = S.meta;
+  el('std-v2-meta').textContent = '训练池 ' + m['训练池'][0] + ' ~ ' + m['训练池'][1] + '（' + m['训练池计分日'] + ' 天）· 考核池 ' +
+    m['考核池'][0] + ' ~ ' + m['考核池'][1] + '（' + m['考核池计分日'] + ' 天）· 冻结 ' + m['freeze_sha'].slice(0, 12) +
+    ' · ' + m['判分'] + ' · ' + m['不看竞价'];
+  ins.addEventListener('change', draw);
+  hs.addEventListener('change', function () { fillTrend(); draw(); });
+  trs.addEventListener('change', draw);
+  draw();
+}
+if (window.LAB_STD_V2) renderStdV2();
+window.addEventListener('load', function () { renderStdV2(); });
 </script>
 </body>
 </html>
