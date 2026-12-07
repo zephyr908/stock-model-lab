@@ -13,6 +13,7 @@ body{margin:0;background:var(--bg);color:var(--ink);
   font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
 header{background:linear-gradient(110deg,#183b5b,#2a6491);color:#fff;padding:22px 0 18px}
 .hdr-row{max-width:1680px;margin:0 auto;padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hdr-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 header h1{margin:0;font-size:22px;letter-spacing:.5px;font-weight:650}
 .hdr-lab{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.45);color:#fff;
   border-radius:8px;padding:8px 15px;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
@@ -138,14 +139,18 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
 <body>
 <header>
   <div class="hdr-row"><h1 id="page-title">模型实验室</h1>
-    <button class="hdr-lab" id="lab-back" type="button">← 返回模拟收益</button></div>
+    <div class="hdr-right">
+      <button class="primary" id="lq-vault-update" type="button">更新数据</button>
+      <span class="note" id="lq-vault-check" style="margin:0;color:#fff;opacity:.9">尚未检查</span>
+      <button class="hdr-lab" id="lab-back" type="button">← 返回模拟收益</button>
+    </div></div>
 </header>
 <div class="ltabs" id="lq-tabs">
-  <button class="ltab on" type="button" data-tab="rank">模型排序</button>
-  <button class="ltab" type="button" data-tab="exp">模型实验</button>
+  <button class="ltab" type="button" data-tab="rank">模型排序</button>
+  <button class="ltab on" type="button" data-tab="exp">模型实验</button>
 </div>
 <div class="wrap">
-  <div id="lq-tab-rank">
+  <div id="lq-tab-rank" hidden>
   <div class="card" id="lq-form">
     <div class="h"><h2>查询条件</h2></div>
     <div class="body">
@@ -201,7 +206,7 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
     </div>
   </div>
   </div>
-  <div id="lq-tab-exp" hidden>
+  <div id="lq-tab-exp">
     <div class="lstabs" id="lq-stabs">
       <button class="lstab on" type="button" data-sub="pick">选股</button>
     </div>
@@ -387,6 +392,64 @@ function switchTab(t) {
     b.className = 'ltab' + (b.getAttribute('data-tab') === t ? ' on' : '');
   });
 }
+/* 与模拟收益页同一套更新数据链路：登记请求、重载线上数据、回查存档、检查时间持久化 */
+var LQ_CHECK_KEY = 'wb_vault_last_check', LQ_REQ_KEY = 'wb_vault_requests', LQ_SYNC_KEY = 'wb_vault_sync';
+var LQ_BUSY = false;
+function lqCheck(s) {
+  $('lq-vault-check').textContent = s;
+  try { localStorage.setItem(LQ_CHECK_KEY, s); } catch (e) { /* 隐私模式忽略 */ }
+}
+function lqLoadScript(name, cb) {
+  var q = location.search || '';
+  var s = document.createElement('script');
+  s.src = name + q + (q ? '&' : '?') + '_=' + Date.now();
+  var fin = function (ok) { if (s.parentNode) s.parentNode.removeChild(s); cb(ok); };
+  s.onload = function () { fin(true); };
+  s.onerror = function () { fin(false); };
+  document.head.appendChild(s);
+}
+function lqAskVault() {
+  if (typeof fetch !== 'function') return Promise.resolve(null);
+  var q = location.search || '';
+  return fetch('full-vault.json' + q + (q ? '&' : '?') + '_=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (m) { if (m && m.at && m.per_code) window.LAB_ONLINE_VAULT = m; return m; })
+    .catch(function () { return null; });
+}
+function updateLabVault() {
+  if (LQ_BUSY) return;
+  LQ_BUSY = true;
+  var btn = $('lq-vault-update'), code = '002650', arr = [];
+  try { arr = JSON.parse(localStorage.getItem(LQ_REQ_KEY) || '[]'); } catch (e) { arr = []; }
+  var cat = window.LAB_STOCK_CATALOG || {};
+  arr.push({ at: new Date().toISOString(), scope: 'stock', code: code,
+             latest: cat.latest || '', as_of: '', sources: [] });
+  try { localStorage.setItem(LQ_REQ_KEY, JSON.stringify(arr.slice(-50))); } catch (e) { /* 隐私模式忽略 */ }
+  var now = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  btn.textContent = '✓ 正在检查';
+  btn.disabled = true;
+  lqCheck('检查于 ' + now);
+  function finish(m) {
+    var s = '检查于 ' + now + (m ? ' · ' + String(m.at).slice(0, 16).replace('T', ' ') : '');
+    lqCheck(s);
+    try { localStorage.setItem(LQ_SYNC_KEY, s); } catch (e) { /* 隐私模式忽略 */ }
+    Q = window.LAB_STOCK_QUERY || Q;
+    if (Q) { SELCACHE = null; runSelection(); }
+    btn.textContent = '✓ 已刷新';
+    btn.disabled = false;
+    LQ_BUSY = false;
+    setTimeout(function () { btn.textContent = '更新数据'; }, 1800);
+  }
+  lqLoadScript('stock-catalog.js', function () {
+    lqLoadScript('lab-query-data.js', function () { lqAskVault().then(finish); });
+  });
+}
+window.addEventListener('load', function () {
+  try {
+    var s = localStorage.getItem(LQ_CHECK_KEY);
+    if (s) $('lq-vault-check').textContent = s;
+  } catch (e) { /* 隐私模式忽略 */ }
+});
 function yuan(v) { return Number(v).toFixed(2) + ' 元'; }
 function selTop() { var v = Number($('lq-sel-top').value); return (v === 3 || v === 5 || v === 10 || v === 20) ? v : 10; }
 function stKind(s) {
@@ -751,11 +814,13 @@ function init() {
     PAGE = v; render();
   };
   $('lq-jump').onkeydown = function (e) { if (e.key === 'Enter') $('lq-jump-btn').click(); };
+  $('lq-vault-update').onclick = updateLabVault;
   $('lab-back').onclick = function () { location.href = 'index.html' + (location.search || ''); };
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') location.href = 'index.html' + (location.search || '');
   });
   $('lq-run').disabled = false;
+  runSelection();
 }
 init();
 window.addEventListener('load', init);

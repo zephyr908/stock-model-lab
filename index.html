@@ -1596,6 +1596,24 @@ window.addEventListener('load', function () {
   try {
     var s = localStorage.getItem(VAULT_CHECK_KEY);
     if (s) $('vault-last-check').textContent = s;
+    /* 模型实验室点过「更新数据」后，本页回查同一份线上存档并显示同一条检查时间 */
+    var sy = localStorage.getItem('wb_vault_sync');
+    if (sy && sy !== localStorage.getItem('wb_vault_sync_seen')) {
+      localStorage.setItem('wb_vault_sync_seen', sy);
+      $('vault-last-check').textContent = sy;
+      if (typeof fetch === 'function') {
+        var q = location.search || '';
+        fetch('full-vault.json' + q + (q ? '&' : '?') + '_=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (m) {
+            if (m && m.at && m.per_code) {
+              window.LAB_ONLINE_VAULT = m;
+              renderVault();
+              clearModelCache();
+            }
+          }).catch(function () { /* 离线或网络异常忽略 */ });
+      }
+    }
   } catch (e) { /* 隐私模式忽略 */ }
 });
 /* 点「更新数据」要真的回查线上最新目录 / 行情 / 存档，不能只登记一句请求。
