@@ -467,7 +467,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
           <div class="pr"><div class="l" data-tip="盘前涨停无法买入 · 盘前跌停无法卖出（±5%）">盘前涨跌停约束<small class="tip-only">盘前涨停无法买入 · 盘前跌停无法卖出（±5%）</small></div><div class="c">
             <select id="tr-limit"><option value="1" selected>开启（±5%）</option><option value="0">关闭（旧口径对照）</option></select></div></div>
           <div class="pr"><div class="l" data-tip="上线版 u_cons：资金分两份——日内定稿仓位 + 5 日波段仓位（只有昨天日内仓位≥4 成时波段才上），按两边近 60 天波动分钱，每 5 天调一次；旧上线版 base_cap7：近一年区间高位时压低仓位上限">交易策略<small class="tip-only">上线版 u_cons 组合 / 旧上线版 base_cap7 / 原定稿</small></div><div class="c">
-            <select id="tr-cap"><option value="2" selected>上线版 · 日内+波段共识组合（u_cons）</option><option value="3">可选对比 · u_cons + 财报披露窗口空仓（uw_zero）</option><option value="4">可选对比 · 竞价只动一半 + 披露窗口空仓（uhw_zero）</option><option value="1">旧上线版 · base_cap7 仓位上限</option><option value="0">关闭（原定稿对照）</option></select></div></div>
+            <select id="tr-cap"><option value="2" selected>上线版 · 日内+波段共识组合（u_cons）</option><option value="3">可选对比 · u_cons + 日历窗口空仓（uw_zero，证据弱）</option><option value="4">可选对比 · 竞价只动一半 + 日历窗口空仓（uhw_zero，证据弱）</option><option value="1">旧上线版 · base_cap7 仓位上限</option><option value="0">关闭（原定稿对照）</option></select></div></div>
           <div class="pr"><div class="l" data-tip="同屏对比：日内定稿（每天 09:25 调仓）与多日波段（持有 3/5 天、区间上沿止盈 / 下沿止损）。波段为观察版，训练池门禁未通过，不改上线策略">多日波段对比<small class="tip-only">同屏对比：日内定稿与多日波段（观察版，不改上线策略）</small></div><div class="c">
             <select id="tr-swing"><option value="1" selected>显示对比</option><option value="0">隐藏</option></select></div></div>
           <div class="pr"><div class="l" data-tip="09:25 盘前信息收集完到下单的最少分钟数">盘前操作窗口<small class="tip-only">09:25 盘前信息收集完到下单的最少分钟数</small></div><div class="c">
@@ -1911,8 +1911,8 @@ function runBacktest(feedback) {
     (latency / 5).toFixed(1) + ' · 把握度 ' + defn +
     ' · 仓位表 [' + tab.map(function (x) { return x.toFixed(2); }).join(', ') + ']' +
     ' · 门槛 ' + gate + ' 档' + (uconsOn ? ' · 交易策略 ' + utName + '：日内定稿仓位与 5 日波段（昨天日内仓位≥0.4 才开）按近 60 天波动风险平价分钱，每 5 天调权' +
-      (altKey === 'uw_zero' ? '；交易日落在财报披露窗口（1/15–1/31、4/15–5/6、8/15–8/31、10/15–10/31）时空仓' :
-       altKey === 'uhw_zero' ? '；日内份只让 09:25 竞价动一半（半份今天 + 半份昨天），财报披露窗口空仓' : '') : capOn ? ' · 仓位上限 = 0.3 + 0.7 × 近 7 天 7 日预判判涨占比（base_cap7）' : ' · 无仓位上限') + ' · 佣金 ' + (fee * 10000).toFixed(1) + '‱ ×2 · 印花税 ' +
+      (altKey === 'uw_zero' ? '；交易日落在 1/15–1/31、4/15–5/6、8/15–8/31、10/15–10/31 日历窗口时空仓（第十五轮复查：按真实财报发布日不成立，效果来自几次大跌月份，证据弱，只作对比）' :
+       altKey === 'uhw_zero' ? '；日内份只让 09:25 竞价动一半（半份今天 + 半份昨天），日历窗口空仓（证据弱，只作对比）' : '') : capOn ? ' · 仓位上限 = 0.3 + 0.7 × 近 7 天 7 日预判判涨占比（base_cap7）' : ' · 无仓位上限') + ' · 佣金 ' + (fee * 10000).toFixed(1) + '‱ ×2 · 印花税 ' +
     (tax * 1000).toFixed(1) + '‰（减仓）· 滑点 ' + (slip * 10000).toFixed(1) + '‱ ×2';
   renderTradeDetail(rows, t1Blocked, true, limitBlockUp + limitBlockDn);
   var swExtra = renderSwingCompare(M.swing, { from: from, to: to, cap: cap, fee: fee, tax: tax, slip: slip, n: P.n,
