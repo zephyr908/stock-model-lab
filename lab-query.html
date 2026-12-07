@@ -99,14 +99,16 @@ td .grp{color:var(--sub);font-size:11px;font-weight:500;margin-left:6px}
         <div class="fi fi-wide"><label for="lq-judge">判断模型</label><select id="lq-judge">
           <option value="unified_v2">统一模型 v2</option>
           <option value="momentum">动量分档模型</option>
-          <option value="always_down">常数跌基线</option></select></div>
+          <option value="always_down">常数跌基线</option>
+          <option value="food_sector">食品板块预测模型</option></select></div>
         <div class="fi fi-wide"><label for="lq-strategy">交易策略模型</label><select id="lq-strategy">
           <option value="instant">即时策略模式</option>
           <option value="t2">T+2策略模式</option>
           <option value="t4">T+4策略模式</option>
           <option value="u_cons">上线版 u_cons</option>
           <option value="uw_zero">u_cons + 披露窗口空仓</option>
-          <option value="uhw_zero">竞价只动一半 + 披露窗口空仓</option></select></div>
+          <option value="uhw_zero">竞价只动一半 + 披露窗口空仓</option>
+          <option value="food_sector_strategy">食品板块交易策略模型</option></select></div>
         <div class="fi"><label for="lq-from">模拟时间段</label><input type="date" id="lq-from"></div>
         <div class="fi"><label for="lq-to">至</label><input type="date" id="lq-to"></div>
         <div class="fi"><label for="lq-cap">初始资金</label><input type="number" id="lq-cap" value="100000" min="1000" step="1000"></div>
