@@ -64,10 +64,23 @@ td .grp{color:var(--sub);font-size:11px;font-weight:500;margin-left:6px}
 td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
 .pf-tag{display:inline-block;border:1px solid var(--line);background:#f8fafc;border-radius:5px;
   padding:0 5px;margin:0 3px 3px 0;font-size:11px;color:var(--ink)}
+.ltabs{max-width:1680px;margin:0 auto;padding:0 24px;display:flex;gap:8px}
+.ltab{background:transparent;border:1px solid transparent;border-bottom:2px solid transparent;
+  color:var(--sub);font-size:14px;font-weight:600;padding:10px 18px;cursor:pointer;border-radius:8px 8px 0 0}
+.ltab:hover{color:var(--accent)}
+.ltab.on{color:var(--accent);border-bottom-color:var(--accent);background:var(--accent-soft)}
+.lstabs{display:flex;gap:8px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+.lstab{background:transparent;border:none;border-bottom:2px solid transparent;color:var(--sub);
+  font-size:13px;font-weight:600;padding:8px 16px;cursor:pointer}
+.lstab.on{color:var(--accent);border-bottom-color:var(--accent)}
+.lsel{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:flex-end}
+.sel-empty{padding:28px 12px;text-align:center;color:var(--sub);font-size:12.5px}
 @media(max-width:900px){table{min-width:980px}}
 @media(max-width:820px){
   header{padding:16px 0 14px}
   .hdr-row{padding:0 14px;flex-wrap:wrap;gap:8px}
+  .ltabs{padding:0 14px;gap:4px}
+  .ltab{padding:9px 12px;font-size:13px}
   header h1{font-size:19px}
   .hdr-lab{padding:7px 12px}
   .wrap{padding:14px 14px 32px}
@@ -78,8 +91,9 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
   .pager .info{flex-basis:100%;margin-right:0}
 }
 @media(max-width:560px){
-  .ctrl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .ctrl,.lsel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .fi-wide{grid-column:1 / -1}
+  .lsel>.fi-wide,.lsel>button.primary{grid-column:1 / -1}
   .fi select,.fi input,.fi input[type=date],.fi input[type=number]{min-width:0;width:100%;
     font-size:16px;padding:9px 10px}
   .ctrl>button.primary{grid-column:1 / -1;width:100%;padding:11px 20px;font-size:14px}
@@ -96,7 +110,12 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
   <div class="hdr-row"><h1 id="page-title">模型实验室</h1>
     <button class="hdr-lab" id="lab-back" type="button">← 返回模拟收益</button></div>
 </header>
+<div class="ltabs" id="lq-tabs">
+  <button class="ltab on" type="button" data-tab="rank">模型排序</button>
+  <button class="ltab" type="button" data-tab="exp">模型实验</button>
+</div>
 <div class="wrap">
+  <div id="lq-tab-rank">
   <div class="card" id="lq-form">
     <div class="h"><h2>查询条件</h2></div>
     <div class="body">
@@ -149,6 +168,33 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
     <div class="h"><h2>组合明细</h2><span class="note" id="lq-pf-stat"></span></div>
     <div class="body">
       <div class="scroll pf-scroll"><table id="lq-pf-tbl"><thead id="lq-pf-head"></thead><tbody id="lq-pf-body"></tbody></table></div>
+    </div>
+  </div>
+  </div>
+  <div id="lq-tab-exp" hidden>
+    <div class="lstabs" id="lq-stabs">
+      <button class="lstab on" type="button" data-sub="pick">选股</button>
+    </div>
+    <div id="lq-sub-pick">
+      <div class="card">
+        <div class="h"><h2>选股条件</h2></div>
+        <div class="body">
+          <div class="lsel">
+            <div class="fi"><label for="lq-sel-date">选股日期</label><input type="date" id="lq-sel-date"></div>
+            <div class="fi fi-wide"><label for="lq-sel-model">选股模型</label><select id="lq-sel-model">
+              <option value="food_portfolio_strategy">食品板块选股交易策略模型</option></select></div>
+            <div class="fi"><label for="lq-sel-cap">初始资金</label><input type="number" id="lq-sel-cap" value="100000" min="1000" step="1000"></div>
+            <button class="primary" id="lq-sel-run" type="button" disabled>选股</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="h"><h2>选股结果</h2><span class="note" id="lq-sel-scope"></span></div>
+        <div class="body">
+          <div class="scroll"><table id="lq-sel-tbl"><thead id="lq-sel-head"></thead><tbody id="lq-sel-body"></tbody></table></div>
+          <div class="sel-empty" id="lq-sel-empty">选好后点击选股</div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -276,6 +322,59 @@ function renderPf(stg, P, cap) {
     ' · 期末资金 ' + wan(E[P.to + 1] * k) + ' · 最大亏损 ' + pct(-mdd) +
     ' · 持仓 ' + days + ' 天 · 选中 ' + Object.keys(seen).length + ' 只';
 }
+function switchTab(t) {
+  $('lq-tab-rank').hidden = t !== 'rank';
+  $('lq-tab-exp').hidden = t !== 'exp';
+  Array.prototype.forEach.call($('lq-tabs').querySelectorAll('.ltab'), function (b) {
+    b.className = 'ltab' + (b.getAttribute('data-tab') === t ? ' on' : '');
+  });
+}
+function yuan(v) { return Number(v).toFixed(2) + ' 元'; }
+function selDateIdx() {
+  var d = $('lq-sel-date').value, D = Q.dates, i = -1, k;
+  for (k = 0; k < D.length; k++) if (D[k] === d) return k;
+  for (k = 0; k < D.length; k++) if (D[k] <= d) i = k;
+  return i;
+}
+function renderSelHead() {
+  $('lq-sel-head').innerHTML = '<tr><th style="width:40%">股票</th>' +
+    '<th style="width:30%">各买多少</th><th style="width:30%">选对没有</th></tr>';
+}
+function runSelection() {
+  if (!Q) return;
+  var key = $('lq-sel-model').value, stg = null, k;
+  for (k = 0; k < Q.strategies.length; k++) if (Q.strategies[k].key === key) stg = Q.strategies[k];
+  if (!stg || !stg.per_stock) return;
+  var i = selDateIdx();
+  if (i < 0) return;
+  var cap = Number($('lq-sel-cap').value);
+  if (!isFinite(cap) || cap < 1000) cap = Q.capital;
+  var SMAP = {};
+  Q.stocks.forEach(function (s) { SMAP[s.code] = s; });
+  var out = [];
+  Object.keys(stg.per_stock).forEach(function (c) {
+    var w = stg.per_stock[c][i];
+    if (!(w > 1e-9)) return;
+    var st = SMAP[c], r = st ? st.r[i] : null;
+    out.push({ code: c, label: st ? st.label : c, sub: st ? st.sub : '',
+               amount: w * cap, hit: (r === null || r === undefined) ? null : (r >= 0) });
+  });
+  out.sort(function (a, b) { return b.amount - a.amount || a.code.localeCompare(b.code); });
+  $('lq-sel-body').innerHTML = out.map(function (r) {
+    var v = r.hit === null ? '—' : (r.hit ? '<span class="pn-pos">对</span>' : '<span class="pn-neg">错</span>');
+    return '<tr data-code="' + esc(r.code) + '"><td><span class="code">' + esc(r.label) +
+      '</span><span class="grp">' + esc(r.sub || '') + '</span></td>' +
+      '<td>' + yuan(r.amount) + '</td><td>' + v + '</td></tr>';
+  }).join('');
+  $('lq-sel-empty').hidden = out.length > 0;
+  $('lq-sel-empty').textContent = out.length ? '' : '当日无选中股票';
+  $('lq-sel-tbl').setAttribute('data-rows', String(out.length));
+  $('lq-sel-tbl').setAttribute('data-date', Q.dates[i]);
+  $('lq-sel-tbl').setAttribute('data-model', stg.label);
+  $('lq-sel-tbl').setAttribute('data-hit', String(out.filter(function (r) { return r.hit === true; }).length));
+  $('lq-sel-tbl').setAttribute('data-miss', String(out.filter(function (r) { return r.hit === false; }).length));
+  $('lq-sel-scope').textContent = Q.dates[i] + ' · ' + out.length + ' 只 · 初始资金 ' + wan(cap);
+}
 function runQuery() {
   if (!Q) return;
   var jd = null, stg = null, P = period(), cap = capVal(), k;
@@ -375,7 +474,18 @@ function init() {
   });
   $('lq-from').value = D[0]; $('lq-to').value = D[D.length - 1];
   $('lq-cap').value = Q.capital;
+  ['lq-sel-date'].forEach(function (id) {
+    $(id).min = D[0]; $(id).max = D[D.length - 1];
+  });
+  $('lq-sel-date').value = D[D.length - 1];
+  $('lq-sel-cap').value = Q.capital;
   renderHead();
+  renderSelHead();
+  Array.prototype.forEach.call($('lq-tabs').querySelectorAll('.ltab'), function (b) {
+    b.onclick = function () { switchTab(b.getAttribute('data-tab')); };
+  });
+  $('lq-sel-run').onclick = runSelection;
+  $('lq-sel-run').disabled = false;
   $('lq-run').onclick = runQuery;
   $('lq-order').onchange = function () { SORT_DIR = this.value; sortRows(); PAGE = 1; render(); };
   $('lq-size').onchange = function () { SIZE = Number(this.value); PAGE = 1; render(); };
