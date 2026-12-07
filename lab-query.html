@@ -59,6 +59,11 @@ td .grp{color:var(--sub);font-size:11px;font-weight:500;margin-left:6px}
 .pager select,.pager input{border:1px solid var(--line);border-radius:7px;padding:5px 9px;
   font-size:12.5px;font-weight:600;color:var(--ink);background:#fff}
 .pager input{width:62px;text-align:center}
+.pf-scroll{max-height:430px}
+.pf-scroll table{min-width:760px}
+td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
+.pf-tag{display:inline-block;border:1px solid var(--line);background:#f8fafc;border-radius:5px;
+  padding:0 5px;margin:0 3px 3px 0;font-size:11px;color:var(--ink)}
 @media(max-width:900px){table{min-width:980px}}
 @media(max-width:820px){
   header{padding:16px 0 14px}
@@ -111,7 +116,8 @@ td .grp{color:var(--sub);font-size:11px;font-weight:500;margin-left:6px}
           <option value="uhw_zero">竞价只动一半 + 披露窗口空仓</option>
           <option value="food_sector_strategy">食品板块交易策略模型</option>
           <option value="food_per_stock_strategy">食品板块逐票交易策略模型</option>
-          <option value="food_opt_strategy">食品板块优化交易策略模型</option></select></div>
+          <option value="food_opt_strategy">食品板块优化交易策略模型</option>
+          <option value="food_portfolio_strategy">食品板块选股交易策略模型</option></select></div>
         <div class="fi"><label for="lq-from">模拟时间段</label><input type="date" id="lq-from"></div>
         <div class="fi"><label for="lq-to">至</label><input type="date" id="lq-to"></div>
         <div class="fi"><label for="lq-cap">初始资金</label><input type="number" id="lq-cap" value="100000" min="1000" step="1000"></div>
@@ -137,6 +143,12 @@ td .grp{color:var(--sub);font-size:11px;font-weight:500;margin-left:6px}
         <input type="number" id="lq-jump" min="1" value="1">
         <button class="ghost" id="lq-jump-btn" type="button">跳转</button>
       </div>
+    </div>
+  </div>
+  <div class="card" id="lq-pf" hidden>
+    <div class="h"><h2>组合明细</h2><span class="note" id="lq-pf-stat"></span></div>
+    <div class="body">
+      <div class="scroll pf-scroll"><table id="lq-pf-tbl"><thead id="lq-pf-head"></thead><tbody id="lq-pf-body"></tbody></table></div>
     </div>
   </div>
 </div>
@@ -165,7 +177,7 @@ var COLS = [
   { k: 'wT2', t: 'T+2胜率', w: '10%', f: function (r) { return r.wT2 === null ? '—' : '<span class="' + clsRate(r.wT2) + '">' + pct(r.wT2) + '</span>'; } },
   { k: 'wT4', t: 'T+4胜率', w: '10%', f: function (r) { return r.wT4 === null ? '—' : '<span class="' + clsRate(r.wT4) + '">' + pct(r.wT4) + '</span>'; } }
 ];
-var ROWS = [], SORT_KEY = 'total', SORT_DIR = 'desc', PAGE = 1, SIZE = 20, LAST = null;
+var ROWS = [], SORT_KEY = 'total', SORT_DIR = 'desc', PAGE = 1, SIZE = 20, LAST = null, LBL = {};
 
 /* 累计涨跌：从基准日收盘起复利 h 个交易日（T=1 / T+2=3 / T+4=5），缺一天就不可判分 */
 function cumR(st, i, h) {
@@ -234,6 +246,36 @@ function period() {
   return { from: from, to: to, start: D[from], end: D[to] };
 }
 function capVal() { var v = Number($('lq-cap').value); return isFinite(v) && v >= 1000 ? v : 100000; }
+function renderPf(stg, P, cap) {
+  $('lq-pf').hidden = !stg.portfolio;
+  if (!stg.portfolio) return;
+  var E = stg.portfolio.equity, k = cap / Q.capital, base = E[P.from] * k, i, j;
+  var codes = Object.keys(stg.per_stock), rows = [], peak = base, mdd = 0, days = 0, seen = {};
+  $('lq-pf-head').innerHTML = '<tr><th style="width:13%">日期</th><th style="width:45%">选中股票</th>' +
+    '<th style="width:10%">只数</th><th style="width:10%">总仓位</th>' +
+    '<th style="width:11%">账户资金</th><th style="width:11%">账户收益</th></tr>';
+  for (i = P.from; i <= P.to; i++) {
+    var picks = [], sum = 0;
+    for (j = 0; j < codes.length; j++) {
+      var w = stg.per_stock[codes[j]][i];
+      if (w > 1e-9) { picks.push([codes[j], w]); sum += w; seen[codes[j]] = 1; }
+    }
+    var eq = E[i + 1] * k;
+    peak = Math.max(peak, eq); mdd = Math.max(mdd, 1 - eq / peak);
+    if (picks.length) days++;
+    rows.push('<tr><td>' + esc(Q.dates[i]) + '</td><td class="pf-pick">' +
+      picks.map(function (p) { return '<span class="pf-tag">' + esc(LBL[p[0]] || p[0]) + ' ' + pct(p[1], 1) + '</span>'; }).join('') +
+      '</td><td>' + picks.length + '</td><td>' + pct(sum) + '</td><td>' + wan(eq) +
+      '</td><td><span class="' + cls(eq / base - 1) + '">' + pct(eq / base - 1) + '</span></td></tr>');
+  }
+  $('lq-pf-body').innerHTML = rows.join('');
+  $('lq-pf-tbl').setAttribute('data-rows', String(rows.length));
+  $('lq-pf-tbl').setAttribute('data-days', String(days));
+  $('lq-pf-tbl').setAttribute('data-picks', String(Object.keys(seen).length));
+  $('lq-pf-stat').textContent = '账户收益 ' + pct(E[P.to + 1] / E[P.from] - 1) +
+    ' · 期末资金 ' + wan(E[P.to + 1] * k) + ' · 最大亏损 ' + pct(-mdd) +
+    ' · 持仓 ' + days + ' 天 · 选中 ' + Object.keys(seen).length + ' 只';
+}
 function runQuery() {
   if (!Q) return;
   var jd = null, stg = null, P = period(), cap = capVal(), k;
@@ -252,6 +294,7 @@ function runQuery() {
     return r;
   });
   LAST = { judge: jd.label, strategy: stg.label, start: P.start, end: P.end, cap: cap };
+  renderPf(stg, P, cap);
   PAGE = 1;
   $('lq-scope').textContent = LAST.start + ' → ' + LAST.end + ' · ' + ROWS.length + ' 只股票 · 初始资金 ' + wan(cap);
   sortRows(); render();
@@ -324,6 +367,8 @@ function init() {
     return '<option value="' + esc(x.key) + '">' + esc(x.label) + '</option>'; }).join('');
   $('lq-strategy').innerHTML = Q.strategies.map(function (x) {
     return '<option value="' + esc(x.key) + '">' + esc(x.label) + '</option>'; }).join('');
+  LBL = {};
+  Q.stocks.forEach(function (s) { LBL[s.code] = s.label; });
   var D = Q.dates;
   ['lq-from', 'lq-to'].forEach(function (id) {
     $(id).min = D[0]; $(id).max = D[D.length - 1];
