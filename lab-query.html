@@ -369,17 +369,23 @@ function switchTab(t) {
 }
 function yuan(v) { return Number(v).toFixed(2) + ' 元'; }
 function selTop() { var v = Number($('lq-sel-top').value); return (v === 3 || v === 5 || v === 10 || v === 20) ? v : 10; }
-function selDateIdx(d) {
+function selFromIdx(d) {
+  // 起始日期落在非交易日就往后顺到第一个交易日，不往回找上一个月
+  var D = Q.dates, k;
+  for (k = 0; k < D.length; k++) if (D[k] >= d) return k;
+  return D.length - 1;
+}
+function selToIdx(d) {
   var D = Q.dates, i = -1, k;
   for (k = 0; k < D.length; k++) if (D[k] === d) return k;
   for (k = 0; k < D.length; k++) if (D[k] <= d) i = k;
   return i;
 }
 function selRange() {
-  var a = selDateIdx($('lq-sel-from').value), b = selDateIdx($('lq-sel-to').value);
-  if (a < 0) a = 0;
-  if (b < 0) b = Q.dates.length - 1;
-  if (a > b) { var t = a; a = b; b = t; }
+  var a = selFromIdx($('lq-sel-from').value || Q.dates[0]);
+  var b = selToIdx($('lq-sel-to').value || Q.dates[Q.dates.length - 1]);
+  if (b < 0) b = a;
+  if (a > b) b = a;
   return [a, b];
 }
 function renderSelDays(a, b) {
@@ -660,7 +666,7 @@ function init() {
   ['lq-sel-from', 'lq-sel-to'].forEach(function (id) {
     $(id).min = D[0]; $(id).max = D[D.length - 1];
   });
-  var li = selDateIdx((Q.selection && Q.selection.last_full) || D[D.length - 1]);
+  var li = selToIdx((Q.selection && Q.selection.last_full) || D[D.length - 1]);
   if (li < 0) li = D.length - 1;
   $('lq-sel-from').value = D[Math.max(0, li - 19)];
   $('lq-sel-to').value = D[li];
