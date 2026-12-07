@@ -234,6 +234,9 @@ th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white
 th{background:#f5f8fb;color:var(--sub);font-weight:600;position:sticky;top:0}
 th:first-child,td:first-child{text-align:left}
 tbody tr:hover{background:#fafcfe}
+.v2-tbl{table-layout:fixed}
+.v2-tbl th:first-child{width:28%}
+.v2-tbl th:not(:first-child){width:12%}
 .scroll{overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:8px}
 .mini{height:6px;background:#eef1f4;border-radius:3px;min-width:52px;display:inline-block;vertical-align:middle;overflow:hidden}
 .mini i{display:block;height:100%;background:var(--accent)}
@@ -323,16 +326,16 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
       <div class="desc tip-only" id="std-v2-desc">按 2026-12-07 定的标准：训练池上市到 2026-09-30、考核池 2026-10 起；严格二值判分（完全持平算涨）；2% 分大小波动；预测模型一律不看盘前竞价，竞价只做同向/反向对照。即时预测训练池与考核池各 9 项，趋势预测各 3 项，每格带样本数与可信区间。</div>
       <div class="btnbar" style="margin:0 0 10px">
         <label class="ck" id="std-ins-lab">即时模型 <select id="std-ins-sel" style="width:140px"></select></label>
-        <label class="ck">趋势周期 <select id="std-h-sel" style="width:90px"><option value="T+3">T+3</option><option value="T+5">T+5</option></select></label>
+        <label class="ck">趋势周期 <select id="std-h-sel" style="width:90px"><option value="T+3">T+2</option><option value="T+5">T+4</option></select></label>
         <label class="ck" id="std-tr-lab">趋势模型 <select id="std-tr-sel" style="width:140px"></select></label>
         <span class="note" id="std-v2-unified" style="margin:0"></span>
         <span class="note" id="std-v2-cv" style="margin:0"></span>
       </div>
       <div class="note" id="std-v2-meta"></div>
-      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">即时预测 T+1 <span class="note" id="std-v2-ins-name"></span></div>
-      <div class="scroll"><table id="std-ins-tbl"></table></div>
-      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">趋势预测 <span id="std-h-label">T+3</span> <span class="note" id="std-v2-tr-name"></span></div>
-      <div class="scroll"><table id="std-tr-tbl"></table></div>
+      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">即时预测 T <span class="note" id="std-v2-ins-name"></span></div>
+      <div class="scroll"><table class="v2-tbl" id="std-ins-tbl"></table></div>
+      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">趋势预测 <span id="std-h-label">T+2</span> <span class="note" id="std-v2-tr-name"></span></div>
+      <div class="scroll"><table class="v2-tbl" id="std-tr-tbl"></table></div>
       <div class="note tip-only" id="std-v2-note">胜率高于五成标红、低于五成标绿（沿用网页涨跌色）；可信区间为 Wilson 95%，样本小的时候区间会很宽，不能当定论。默认版本按训练池 5 折门禁选，不拿考核池成绩挑模型。</div>
     </div>
 
@@ -418,7 +421,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
         <div class="res-head"><h2>收益明细 <span class="badge tip-only" id="tr-badge"></span></h2>
           <div class="note res-note tip-only" id="tr-note" style="margin:0"></div></div>
         <div class="desc tip-only" id="tr-desc"></div>
-        <div class="note tip-only" id="tr-gain-model-note">统一模型口径：判断方向与【胜率明细】同源，都是 v2 联合轮冻结概率（joint_round30，冻结 b4ca679146bb…）里的 ins_all——p&gt;0.5 判涨、否则判跌，严格二值、无平局、不看 T+1 09:25 盘前竞价，每 30 天动态重学。09:25 竞价缺口、把握度仓位、涨跌停守卫、T+1、费用、上线版 u_cons 与波段对照都属于交易层执行与仓位，不参与方向判断。旧的 ST加加单票专项模型 V50（12 个版本）已从交易台移除，不再与胜率明细并排展示。</div>
+        <div class="note tip-only" id="tr-gain-model-note">统一模型口径：判断方向与【胜率明细】同源，都是 v2 联合轮冻结概率（joint_round30，冻结 b4ca679146bb…）里的 ins_all——p&gt;0.5 判涨、否则判跌，严格二值、无平局、不看当日 09:25 盘前竞价，每 30 天动态重学。09:25 竞价缺口、把握度仓位、涨跌停守卫、T+1、费用、上线版 u_cons 与波段对照都属于交易层执行与仓位，不参与方向判断。旧的 ST加加单票专项模型 V50（12 个版本）已从交易台移除，不再与胜率明细并排展示。</div>
         <div class="grid-stats" id="tr-stats"></div>
         <div class="next-card" id="tr-next"></div>
         <div class="detail-head"><span>逐日成交明细 <span id="tr-detail-scope">—</span></span>
@@ -491,20 +494,20 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
       <div class="v2-period" id="trv2-period"></div>
       <div class="btnbar tip-only" style="margin:0 0 10px">
         <label class="ck" id="trv2-ins-lab">即时模型 <select id="trv2-ins-sel" style="width:140px"></select></label>
-        <label class="ck">趋势周期 <select id="trv2-h-sel" style="width:90px"><option value="T+3">T+3</option><option value="T+5">T+5</option></select></label>
+        <label class="ck">趋势周期 <select id="trv2-h-sel" style="width:90px"><option value="T+3">T+2</option><option value="T+5">T+4</option></select></label>
         <label class="ck" id="trv2-tr-lab">趋势模型 <select id="trv2-tr-sel" style="width:140px"></select></label>
         <span class="note tip-only" id="trv2-unified" style="margin:0"></span>
         <span class="note tip-only" id="trv2-cv" style="margin:0"></span>
       </div>
-      <div class="note tip-only" id="trv2-model-note">模型口径：这一板块用的是 2026-12-07 新口径 v2 的联合轮候选（冻结 b4ca679146bb），一律不看盘前竞价，每 30 天动态重学。两个下拉不是「两个模型」，而是两类预测：即时预测 T+1（3 个候选 ins_all / ins_mom / ins_state）与趋势预测 T+3、T+5（4 个候选 tr3_all / tr3_mom / tr5_all / tr5_mom）。默认按训练池 5 折门禁选 ins_all（4/5）与 tr3_all（5/5），不拿考核池成绩挑模型。</div>
+      <div class="note tip-only" id="trv2-model-note">模型口径：这一板块用的是 2026-12-07 新口径 v2 的联合轮候选（冻结 b4ca679146bb），一律不看盘前竞价，每 30 天动态重学。两个下拉不是「两个模型」，而是两类预测：即时预测 T（3 个候选 ins_all / ins_mom / ins_state）与趋势预测 T+2、T+4（4 个候选 tr3_all / tr3_mom / tr5_all / tr5_mom）。默认按训练池 5 折门禁选 ins_all（4/5）与 tr3_all（5/5），不拿考核池成绩挑模型。</div>
       <div class="note tip-only" id="trv2-meta"></div>
-      <div class="v2-sub">即时预测 T+1 <span class="note" id="trv2-ins-name"></span></div>
-      <div class="scroll"><table id="trv2-ins-tbl"></table></div>
-      <div class="v2-sub">趋势预测 T+3 <span class="note" id="trv2-tr-name"></span></div>
-      <div class="scroll"><table id="trv2-tr-tbl"></table></div>
-      <div class="v2-sub">趋势预测 T+5 <span class="note" id="trv2-tr-name5"></span></div>
-      <div class="scroll"><table id="trv2-tr-tbl5"></table></div>
-      <span class="tip-only" id="trv2-h-label">T+3</span>
+      <div class="v2-sub">即时预测 T <span class="note" id="trv2-ins-name"></span></div>
+      <div class="scroll"><table class="v2-tbl" id="trv2-ins-tbl"></table></div>
+      <div class="v2-sub">趋势预测 T+2 <span class="note" id="trv2-tr-name"></span></div>
+      <div class="scroll"><table class="v2-tbl" id="trv2-tr-tbl"></table></div>
+      <div class="v2-sub">趋势预测 T+4 <span class="note" id="trv2-tr-name5"></span></div>
+      <div class="scroll"><table class="v2-tbl" id="trv2-tr-tbl5"></table></div>
+      <span class="tip-only" id="trv2-h-label">T+2</span>
       <div class="note tip-only">胜率高于五成标红、低于五成标绿（沿用网页涨跌色）；可信区间为 Wilson 95%，样本小的时候区间会很宽，不能当定论。默认版本按训练池 5 折门禁选，不拿考核池成绩挑模型。</div>
     </div>
    </div><!-- /tr-pane-metrics -->
@@ -1528,11 +1531,11 @@ function initTradeTab() {
 /* 逐日成交明细分页：全部交易记录可查；默认 20 条/页，可切 20/50/100；
    可正序/倒序，可自由翻页；标题写清本页范围与全时段天数。*/
 var LAST_DETAIL = null, LAST_T1_BLOCK = 0, LAST_LIMIT_BLOCK = 0, DETAIL_PAGE = 1;
-var DETAIL_HEAD = ['基准日', 'T+1 预测', 'T+1 对错', 'T+3 预测', 'T+3 对错', 'T+5 预测', 'T+5 对错',
+var DETAIL_HEAD = ['基准日', 'T 预测', 'T 对错', 'T+2 预测', 'T+2 对错', 'T+4 预测', 'T+4 对错',
   '09:25 竞价', '次日涨跌', '把握度', '动作',
   '买入股价', '卖出股价', '股数(100股/手)', '成交金额(元)', '佣金(元)', '印花税(元)', '滑点(元)',
   '当日仓位', '当前总资产(元)', '当前总盈亏(元)'];
-/* 趋势预测（T+3 / T+5）只读已冻结的胜率明细逐日数据：tr3_all / tr5_all 概率与 T+3 / T+5 累计涨跌。
+/* 趋势预测（T+2 / T+4）只读已冻结的胜率明细逐日数据：tr3_all / tr5_all 概率与累计涨跌。
    概率 >0.5 判涨、<=0.5 判跌，严格二值（完全持平算涨）。
    累计涨跌为空有两种情况：验证日还没到 → 「时间未到」；窗口内有不计分日 → 「不计分」。*/
 var TREND_MAP = null, REPLAY_NEXT_DATES = [], REPLAY_RET = [];
@@ -1754,9 +1757,9 @@ function addWeekdays(ds, n) {
 }
 function trendDateText(sel, C) {
   var days = C.days, k = days.indexOf(sel);
-  if (k < 0) return 'T+3 — · T+5 —';
+  if (k < 0) return 'T+2 — · T+4 —';
   var get = function (off) { return days[k + off] || addWeekdays(sel, off); };
-  return 'T+3 ' + get(2) + ' · T+5 ' + get(4);
+  return 'T+2 ' + get(2) + ' · T+4 ' + get(4);
 }
 function actionText(a) {
   if (a === '买入' || a === '买进') return '买进';
@@ -1764,8 +1767,8 @@ function actionText(a) {
   return a;
 }
 function trendItems(row) {
-  return [['模型预测T+3', trendPred(row, 8)], ['T+3把握度', trendLevel(row, 8)],
-    ['模型预测T+5', trendPred(row, 10)], ['T+5把握度', trendLevel(row, 10)]];
+  return [['模型预测T+2', trendPred(row, 8)], ['T+2把握度', trendLevel(row, 8)],
+    ['模型预测T+4', trendPred(row, 10)], ['T+4把握度', trendLevel(row, 10)]];
 }
 function renderForwardBody(F, C) {
   var st = F, sh = Number(st.shares || 0), px = Number(st.price_0925 || 0);
@@ -1776,8 +1779,8 @@ function renderForwardBody(F, C) {
   var feeSub = '佣金 ' + fp[0].toFixed(2) + ' · 印花税 ' + fp[1].toFixed(2) + ' · 滑点 ' + fp[2].toFixed(2);
   var gap = Number(st.gap || 0);
   var items = [
-    ['模型预测T+1', DIRS[st.direction_code === undefined ? 1 : Number(st.direction_code)]],
-    ['T+1把握度', (st.level === undefined ? 0 : st.level) + ' 档'],
+    ['模型预测T', DIRS[st.direction_code === undefined ? 1 : Number(st.direction_code)]],
+    ['T把握度', (st.level === undefined ? 0 : st.level) + ' 档'],
     ['盘前竞价方向', gap >= 0 ? '涨' : '跌'],
     ['建议动作', actionText(st.action), 'hi'],
     ['成交股数', (sh < 0 ? '−' : '') + String(Math.abs(sh)) + ' 股'],
@@ -1787,7 +1790,7 @@ function renderForwardBody(F, C) {
   ].concat(trendItems(trendRow(F.T)));
   return nextItems(items) +
     '<div class="nn">' + (F.target_date === C.asOf ? '当日' : '历史') + ' 09:25 前向策略：方向由已冻结定稿依据在该日 09:25 信息集下算出，' +
-    '价格取 T+1 09:25 可得成交价，未使用该日收益或结果；股数按整手 100 股换算。' +
+    '价格取当日 09:30 开盘价，未使用该日收益或结果；股数按整手 100 股换算。' +
     '基准日 ' + esc(F.T || '') + '，检查于 ' + esc(String(F.checked_at || '').slice(11, 19)) +
     '，最远可选 ' + esc(C.max) + '。 09:25 竞价 ' + pct(gap) + '。</div>';
 }
@@ -1795,7 +1798,7 @@ function renderStrategyBody(S, C) {
   var sel = STRATEGY_DATE, nd = S.M.next_dates || [], j = nd.indexOf(sel);
   var HIST = TRADE.forward_strategy_history || {};
   if (j < 0 && HIST[sel]) return renderForwardBody(HIST[sel], C);
-  var note = '方向取已冻结预测串、价格取 T+1 09:25 可得成交价，未使用该日收益或结果；' +
+  var note = '方向取已冻结预测串、价格取当日 09:30 开盘价，未使用该日收益或结果；' +
              '股数按整手 100 股换算。本页是历史回放，不产生真实世界的前向交易信号。';
   if (j < 0 || C.max < sel) {
     return '<div class="nn warn">无盘前信息无法给出策略：' + esc(sel) +
@@ -1831,8 +1834,8 @@ function renderStrategyBody(S, C) {
   var feeSub = '佣金 ' + (amt * S.fee).toFixed(2) + ' · 印花税 ' +
     (delta < 0 ? (amt * S.tax).toFixed(2) : '0.00') + ' · 滑点 ' + (amt * S.slip).toFixed(2);
   var items = [
-    ['模型预测T+1', DIRS[d]],
-    ['T+1把握度', q + ' 档'],
+    ['模型预测T', DIRS[d]],
+    ['T把握度', q + ' 档'],
     ['盘前竞价方向', gp >= 0 ? '涨' : '跌'],
     ['建议动作', actionText(act), 'hi'],
     ['成交股数', (delta < -1e-9 ? '−' : '') + String(shares) + ' 股'],
@@ -2367,6 +2370,7 @@ fetch('versions.json' + (location.search || ''), { cache: 'no-store' }).then(fun
 });
 
 /* ============ 最新口径 v2：训练池 / 考核池全套指标 ============ */
+function horLabel(h) { return { 'T+3': 'T+2', 'T+5': 'T+4' }[h] || h; }
 function stdV2Panel(S, c) {
   var el = function (id) { return document.getElementById(id); };
   var pct = function (v) { return (v === null || v === undefined || !isFinite(v)) ? '--' : (v * 100).toFixed(2) + '%'; };
@@ -2397,8 +2401,8 @@ function stdV2Panel(S, c) {
     // 统一成一套模型：只留 ins_all + 按周期固定的 tr3_all / tr5_all，不再给多个候选下拉
     opts(ins, [U['即时']], U['即时']);
     [c.insLab, c.trLab].forEach(function (id) { var x = el(id); if (x) x.style.display = 'none'; });
-    el(c.unified).textContent = '统一模型：' + U['即时'] + '（T+1） + ' + U['趋势']['T+3'] +
-      '（T+3） / ' + U['趋势']['T+5'] + '（T+5）· 与模拟收益同源 · 冻结 ' + String(U['冻结']).slice(0, 12);
+    el(c.unified).textContent = '统一模型：' + U['即时'] + '（T） + ' + U['趋势']['T+3'] +
+      '（T+2） / ' + U['趋势']['T+5'] + '（T+4）· 与模拟收益同源 · 冻结 ' + String(U['冻结']).slice(0, 12);
   } else {
     opts(ins, Object.keys(S['即时预测']), S['默认']['即时预测']);
   }
@@ -2406,7 +2410,7 @@ function stdV2Panel(S, c) {
   el(c.meta).textContent = '训练池 ' + m['训练池'][0] + ' ~ ' + m['训练池'][1] + '（' + m['训练池计分日'] + ' 天）· 考核池 ' +
     m['考核池'][0] + ' ~ ' + m['考核池'][1] + '（' + m['考核池计分日'] + ' 天）· 冻结 ' + m['freeze_sha'].slice(0, 12) +
     ' · ' + m['判分'] + ' · ' + m['不看竞价'];
-  /* 交易台「胜率明细」：T+3 / T+5 同时列，不用下拉切换 */
+  /* 交易台「胜率明细」：T+2 / T+4 同时列，不用下拉切换 */
   if (c.dual) {
     var ik2 = U ? U['即时'] : S['默认']['即时预测'];
     var t3 = U ? U['趋势']['T+3'] : Object.keys(S['趋势预测']['T+3'])[0];
@@ -2431,7 +2435,7 @@ function stdV2Panel(S, c) {
     var h = hs.value, ks = U ? [U['趋势'][h]] : Object.keys(S['趋势预测'][h]);
     var keep = trs.value;
     opts(trs, ks, ks.indexOf(keep) >= 0 ? keep : (ks.indexOf(S['默认']['趋势预测']) >= 0 ? S['默认']['趋势预测'] : ks[0]));
-    el(c.hLabel).textContent = h;
+    el(c.hLabel).textContent = horLabel(h);
   };
   fillTrend();
   var draw = function () {
@@ -2474,10 +2478,10 @@ function stdDetailCell() {
 function stdDetailInfo(key) {
   var a = key.split('|'), DD = window.LAB_STD_V2_DETAIL, m = DD.meta;
   if (a[0] === '即时预测') {
-    return { kind: '即时预测', model: a[1], pool: a[2], metric: a[3], hor: 'T+1',
+    return { kind: '即时预测', model: a[1], pool: a[2], metric: a[3], hor: 'T',
              target: 1, prob: m['列'].indexOf(a[1]), auctionCell: a[3].indexOf('竞价信息胜率') >= 0 };
   }
-  return { kind: '趋势预测', hor: a[1], model: a[2], pool: a[3], metric: a[4],
+  return { kind: '趋势预测', hor: horLabel(a[1]), model: a[2], pool: a[3], metric: a[4],
            target: a[1] === 'T+3' ? 2 : 3, prob: m['列'].indexOf(a[2]), auctionCell: false };
 }
 function renderStdDetail() {
@@ -2518,7 +2522,7 @@ function renderStdDetail() {
   el('std-detail-page').textContent = (n ? s + 1 : 0) + '–' + e + ' / ' + n + ' 天 · 第 ' +
     (STD_DET.page + 1) + ' / ' + pages + ' 页';
   el('std-detail-note').textContent = I.kind === '趋势预测'
-    ? '趋势目标是 T 收盘到 T+h 收盘的累计涨跌；趋势预测本来就没有竞价信息，竞价缺口只作对照，不参与判断。'
+    ? '趋势目标按已冻结的累计涨跌口径，在 T+h 收盘验证；趋势预测本来就没有竞价信息，竞价缺口只作对照，不参与判断。'
     : '模型一律不看 09:25 竞价；竞价只用于同向/反向对照与竞价信息胜率。带「竞价信息胜率」的格子，判断方向列展示的是竞价方向。';
 }
 function openStdDetail(key) {
