@@ -169,8 +169,7 @@ main{min-width:0}
 .cal-bar b{font-size:12.5px;min-width:96px;text-align:center}
 .cal-bar button{padding:4px 10px;font-size:12px;line-height:1.4}
 .cal-bar input[type=date]{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;color:var(--ink)}
-.cal-bar .cal-hint{font-size:11px;color:var(--sub);margin-left:auto}
-.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:10px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .cal-grid .cw{font-size:10.5px;color:var(--sub);text-align:center;padding:2px 0}
 .cal-d{position:relative;border:1px solid var(--line);background:#fff;border-radius:7px;
   padding:5px 2px 7px;font-size:11.5px;line-height:1.25;color:var(--ink);min-height:34px}
@@ -183,7 +182,6 @@ main{min-width:0}
 .cal-d.sel{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
 .cal-d.sel .pm{background:#fff}
 .cal-d.sel:hover{background:#183f63}
-.cal-legend{font-size:10.5px;color:var(--sub);margin:-3px 0 9px}
 .vault-asof{font-size:20px;font-weight:700;color:var(--accent);letter-spacing:-.4px}
 .vault-sets{max-height:148px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;
   background:#fff;margin:8px 0;padding:4px 8px}
@@ -475,11 +473,11 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
         <label class="ck" id="trv2-ins-lab">即时模型 <select id="trv2-ins-sel" style="width:140px"></select></label>
         <label class="ck">趋势周期 <select id="trv2-h-sel" style="width:90px"><option value="T+3">T+3</option><option value="T+5">T+5</option></select></label>
         <label class="ck" id="trv2-tr-lab">趋势模型 <select id="trv2-tr-sel" style="width:140px"></select></label>
-        <span class="note" id="trv2-unified" style="margin:0"></span>
-        <span class="note" id="trv2-cv" style="margin:0"></span>
+        <span class="note tip-only" id="trv2-unified" style="margin:0"></span>
+        <span class="note tip-only" id="trv2-cv" style="margin:0"></span>
       </div>
-      <div class="note" id="trv2-model-note">模型口径：这一板块用的是 2026-12-07 新口径 v2 的联合轮候选（冻结 b4ca679146bb），一律不看盘前竞价，每 30 天动态重学。两个下拉不是「两个模型」，而是两类预测：即时预测 T+1（3 个候选 ins_all / ins_mom / ins_state）与趋势预测 T+3、T+5（4 个候选 tr3_all / tr3_mom / tr5_all / tr5_mom）。默认按训练池 5 折门禁选 ins_all（4/5）与 tr3_all（5/5），不拿考核池成绩挑模型。</div>
-      <div class="note" id="trv2-meta"></div>
+      <div class="note tip-only" id="trv2-model-note">模型口径：这一板块用的是 2026-12-07 新口径 v2 的联合轮候选（冻结 b4ca679146bb），一律不看盘前竞价，每 30 天动态重学。两个下拉不是「两个模型」，而是两类预测：即时预测 T+1（3 个候选 ins_all / ins_mom / ins_state）与趋势预测 T+3、T+5（4 个候选 tr3_all / tr3_mom / tr5_all / tr5_mom）。默认按训练池 5 折门禁选 ins_all（4/5）与 tr3_all（5/5），不拿考核池成绩挑模型。</div>
+      <div class="note tip-only" id="trv2-meta"></div>
       <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">即时预测 T+1 <span class="note" id="trv2-ins-name"></span></div>
       <div class="scroll"><table id="trv2-ins-tbl"></table></div>
       <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">趋势预测 <span id="trv2-h-label">T+3</span> <span class="note" id="trv2-tr-name"></span></div>
@@ -535,6 +533,16 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
       <div class="note" id="vault-online" style="margin:8px 0 0"></div>
       <div class="note tip-only" id="vault-note" style="margin:8px 0 0">A股 T+1：当日买入份额次日才可卖</div>
     </div>
+  </div>
+</div>
+
+<div class="modal" id="cal-modal" hidden>
+  <div class="modal-box" style="width:min(560px,96vw)">
+    <div class="modal-h">
+      <b>自选交易日</b>
+      <button class="ghost" id="cal-close" type="button">关闭 ✕</button>
+    </div>
+    <div style="padding:12px 16px 16px" id="cal-modal-body"></div>
   </div>
 </div>
 
@@ -1641,19 +1649,16 @@ function isoDate(y, m, dd) {
 /* 日历 / 日期框共用：非法（非交易日、超上限）一律吸附到不超过上限的最近交易日 */
 function setStrategyDate(v, C) {
   C = C || calInfo();
-  var sel = v, hint = '';
+  var sel = v;
   if (!C.set[sel] || sel > C.max) {
     sel = '';
     for (var i = C.days.length - 1; i >= 0; i--) {
       if (C.days[i] <= v && C.days[i] <= C.max) { sel = C.days[i]; break; }
     }
     if (!sel) sel = C.max;
-    hint = v + ' 为非交易日或超出最远可选日，已吸附到 ' + sel;
   }
   STRATEGY_DATE = sel; CAL_MONTH = sel.slice(0, 7);
   if (LAST_S) renderStrategyCard(LAST_S);
-  var h = $('cal-hint');
-  if (h) h.textContent = hint || ('最远可选 ' + C.max);
 }
 function renderStrategyCalendar(C) {
   var m = CAL_MONTH || STRATEGY_DATE.slice(0, 7), y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7));
@@ -1679,9 +1684,8 @@ function renderStrategyCalendar(C) {
     '<button type="button" data-cal="next"' + (calMonthShift(m, 1) > C.max.slice(0, 7) ? ' disabled' : '') + '>下月 ›</button>' +
     '<label style="font-size:11.5px;color:var(--sub)">自选交易日 <input type="date" id="tr-strategy-date" value="' +
       STRATEGY_DATE + '" min="' + C.min + '" max="' + C.max + '"></label>' +
-    '<span class="cal-hint" id="cal-hint">最远可选 ' + C.max + '</span></div>' +
-    '<div class="cal-grid">' + head + cells.join('') + '</div>' +
-    '<div class="cal-legend">带蓝点 = 有 09:25 盘前信息（可直接出策略）；虚线橙字 = 日历推算的未来交易日（无盘前信息）；灰色暗掉 = 非交易日 / 超上限，不可选。</div>';
+    '</div>' +
+    '<div class="cal-grid">' + head + cells.join('') + '</div>';
 }
 /* 当日 09:25 前向策略：由 forward_strategy.py 在 09:25 信息集下算出，只搬结果不重算，
    也绝不加载该日收盘 / 收益。这样 09:25 拉到盘前竞价信息的当天就能直接出策略。*/
@@ -1767,10 +1771,16 @@ function renderStrategyCard(S) {
   var C = calInfo();
   if (!STRATEGY_DATE || !C.set[STRATEGY_DATE] || STRATEGY_DATE > C.max) STRATEGY_DATE = defaultStrategyDate(C);
   if (!CAL_MONTH) CAL_MONTH = STRATEGY_DATE.slice(0, 7);
-  $('tr-next').innerHTML = '<div class="nh">自选交易日策略 <span>点日历选交易日 · 最远 ' +
-    esc(C.max) + '（导出日 ' + esc(C.asOf) + ' 的下一个交易日）</span></div>' +
-    renderStrategyCalendar(C) + renderStrategyBody(S, C);
+  $('tr-next').innerHTML = '<div class="nh">自选交易日策略' +
+    '<button class="ghost" id="cal-open" type="button">日历</button></div>' +
+    renderStrategyBody(S, C);
+  if ($('cal-modal-body')) $('cal-modal-body').innerHTML = renderStrategyCalendar(C);
 }
+function openCalendarModal() {
+  if (LAST_S) renderStrategyCard(LAST_S);
+  $('cal-modal').hidden = false;
+}
+function closeCalendarModal() { $('cal-modal').hidden = true; }
 /* 结果屏蔽准入：预测串必须在结果数据装载之前冻结并留 SHA；
    网页端没有任何预测函数，只按冻结串做机械成交。校验不过一律拒绝计算预期收益。*/
 function tradeFreezeGuard(M, best) {
@@ -2100,8 +2110,8 @@ function boot() {
     b.onclick = function () { switchTab(b.getAttribute('data-tab')); };
   });
   $('lab-toggle').onclick = function () { switchTab($('tab-lab').hidden ? 'lab' : 'gain'); };
-  /* 自选交易日策略：日历格 / 月份按钮 / 日期框，事件委托到卡片容器 */
-  $('tr-next').onclick = function (e) {
+  /* 自选交易日策略：日历收进弹窗，日历格 / 月份按钮 / 日期框事件委托到弹窗容器 */
+  $('cal-modal-body').onclick = function (e) {
     var b = e.target;
     while (b && b !== this && !(b.getAttribute && (b.getAttribute('data-d') || b.getAttribute('data-cal')))) {
       b = b.parentNode;
@@ -2115,9 +2125,12 @@ function boot() {
       if (LAST_S) renderStrategyCard(LAST_S);
     } else setStrategyDate(b.getAttribute('data-d'), C);
   };
-  $('tr-next').addEventListener('change', function (e) {
+  $('cal-modal-body').addEventListener('change', function (e) {
     if (e.target && e.target.id === 'tr-strategy-date') setStrategyDate(e.target.value);
   });
+  $('tr-next').onclick = function (e) { if (e.target && e.target.id === 'cal-open') openCalendarModal(); };
+  $('cal-close').onclick = closeCalendarModal;
+  $('cal-modal').onclick = function (e) { if (e.target === this) closeCalendarModal(); };
   $('vault-update').onclick = updateVault;
   $('vault-scope-open').onclick = function () { renderVaultScope(); $('vault-scope-modal').hidden = false; };
   $('vault-scope-close').onclick = function () { $('vault-scope-modal').hidden = true; };
@@ -2143,7 +2156,7 @@ function boot() {
   $('ver-close').onclick = closeVerModal;
   $('ver-modal').onclick = function (e) { if (e.target === $('ver-modal')) closeVerModal(); };
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { closeVerModal(); $('vault-scope-modal').hidden = true; }
+    if (e.key === 'Escape') { closeVerModal(); $('vault-scope-modal').hidden = true; closeCalendarModal(); }
   });
   $('q-run').onclick = query;
   $('reset').onclick = function () { applyVersionParams(); run(); };
