@@ -182,6 +182,7 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
           <div class="lsel">
             <div class="fi"><label for="lq-sel-date">选股日期</label><input type="date" id="lq-sel-date"></div>
             <div class="fi fi-wide"><label for="lq-sel-model">选股模型</label><select id="lq-sel-model">
+              <option value="selection_score">全市场选股分模型</option>
               <option value="food_portfolio_strategy">食品板块选股交易策略模型</option></select></div>
             <div class="fi"><label for="lq-sel-cap">初始资金</label><input type="number" id="lq-sel-cap" value="100000" min="1000" step="1000"></div>
             <button class="primary" id="lq-sel-run" type="button" disabled>选股</button>
@@ -337,42 +338,50 @@ function selDateIdx() {
   return i;
 }
 function renderSelHead() {
-  $('lq-sel-head').innerHTML = '<tr><th style="width:40%">股票</th>' +
-    '<th style="width:30%">各买多少</th><th style="width:30%">选对没有</th></tr>';
+  $('lq-sel-head').innerHTML = '<tr><th style="width:34%">股票</th><th style="width:22%">选股分</th>' +
+    '<th style="width:24%">各买多少</th><th style="width:20%">选对没有</th></tr>';
 }
 function runSelection() {
   if (!Q) return;
-  var key = $('lq-sel-model').value, stg = null, k;
-  for (k = 0; k < Q.strategies.length; k++) if (Q.strategies[k].key === key) stg = Q.strategies[k];
-  if (!stg || !stg.per_stock) return;
+  var key = $('lq-sel-model').value, SC = Q.selection, PF = null, k;
+  for (k = 0; k < Q.strategies.length; k++)
+    if (Q.strategies[k].key === 'food_portfolio_strategy') PF = Q.strategies[k];
+  if (!SC || !PF) return;
   var i = selDateIdx();
   if (i < 0) return;
   var cap = Number($('lq-sel-cap').value);
   if (!isFinite(cap) || cap < 1000) cap = Q.capital;
   var SMAP = {};
   Q.stocks.forEach(function (s) { SMAP[s.code] = s; });
-  var out = [];
-  Object.keys(stg.per_stock).forEach(function (c) {
-    var w = stg.per_stock[c][i];
-    if (!(w > 1e-9)) return;
-    var st = SMAP[c], r = st ? st.r[i] : null;
+  var out = [], scoreMode = key === 'selection_score';
+  Object.keys(SC.scores).forEach(function (c) {
+    var w = PF.per_stock[c] ? PF.per_stock[c][i] : 0;
+    if (!scoreMode && !(w > 1e-9)) return;
+    var st = SMAP[c], r = st ? st.r[i] : null, h = SC.hit[c][i];
     out.push({ code: c, label: st ? st.label : c, sub: st ? st.sub : '',
-               amount: w * cap, hit: (r === null || r === undefined) ? null : (r >= 0) });
+               score: scoreMode ? SC.scores[c][i] : null, amount: w * cap,
+               hit: scoreMode ? h : ((r === null || r === undefined) ? null : (r >= 0)) });
   });
-  out.sort(function (a, b) { return b.amount - a.amount || a.code.localeCompare(b.code); });
+  out.sort(function (a, b) {
+    return scoreMode ? ((b.score - a.score) || a.code.localeCompare(b.code))
+                     : (b.amount - a.amount || a.code.localeCompare(b.code));
+  });
   $('lq-sel-body').innerHTML = out.map(function (r) {
-    var v = r.hit === null ? '—' : (r.hit ? '<span class="pn-pos">对</span>' : '<span class="pn-neg">错</span>');
-    return '<tr data-code="' + esc(r.code) + '"><td><span class="code">' + esc(r.label) +
-      '</span><span class="grp">' + esc(r.sub || '') + '</span></td>' +
-      '<td>' + yuan(r.amount) + '</td><td>' + v + '</td></tr>';
+    var v = (r.hit === null || r.hit === undefined) ? '—'
+      : (r.hit ? '<span class="pn-pos">对</span>' : '<span class="pn-neg">错</span>');
+    return '<tr data-code="' + esc(r.code) + '" data-score="' + (r.score === null ? '' : r.score) +
+      '"><td><span class="code">' + esc(r.label) + '</span><span class="grp">' +
+      esc(r.sub || '') + '</span></td><td>' + (r.score === null ? '—' : Number(r.score).toFixed(4)) +
+      '</td><td>' + yuan(r.amount) + '</td><td>' + v + '</td></tr>';
   }).join('');
   $('lq-sel-empty').hidden = out.length > 0;
   $('lq-sel-empty').textContent = out.length ? '' : '当日无选中股票';
   $('lq-sel-tbl').setAttribute('data-rows', String(out.length));
   $('lq-sel-tbl').setAttribute('data-date', Q.dates[i]);
-  $('lq-sel-tbl').setAttribute('data-model', stg.label);
-  $('lq-sel-tbl').setAttribute('data-hit', String(out.filter(function (r) { return r.hit === true; }).length));
-  $('lq-sel-tbl').setAttribute('data-miss', String(out.filter(function (r) { return r.hit === false; }).length));
+  $('lq-sel-tbl').setAttribute('data-model', scoreMode ? SC.label : PF.label);
+  $('lq-sel-tbl').setAttribute('data-sorted', String(scoreMode));
+  $('lq-sel-tbl').setAttribute('data-hit', String(out.filter(function (r) { return r.hit === true || r.hit === 1; }).length));
+  $('lq-sel-tbl').setAttribute('data-miss', String(out.filter(function (r) { return r.hit === false || r.hit === 0; }).length));
   $('lq-sel-scope').textContent = Q.dates[i] + ' · ' + out.length + ' 只 · 初始资金 ' + wan(cap);
 }
 function runQuery() {
