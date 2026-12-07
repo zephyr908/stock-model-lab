@@ -302,9 +302,10 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
       <h2>最新口径 v2 · 训练池 / 考核池全套指标 <span class="badge" id="std-v2-badge">最新</span></h2>
       <div class="desc tip-only" id="std-v2-desc">按 2026-12-07 定的标准：训练池上市到 2026-09-30、考核池 2026-10 起；严格二值判分（完全持平算涨）；2% 分大小波动；预测模型一律不看盘前竞价，竞价只做同向/反向对照。即时预测训练池与考核池各 9 项，趋势预测各 3 项，每格带样本数与可信区间。</div>
       <div class="btnbar" style="margin:0 0 10px">
-        <label class="ck">即时模型 <select id="std-ins-sel" style="width:140px"></select></label>
+        <label class="ck" id="std-ins-lab">即时模型 <select id="std-ins-sel" style="width:140px"></select></label>
         <label class="ck">趋势周期 <select id="std-h-sel" style="width:90px"><option value="T+3">T+3</option><option value="T+5">T+5</option></select></label>
-        <label class="ck">趋势模型 <select id="std-tr-sel" style="width:140px"></select></label>
+        <label class="ck" id="std-tr-lab">趋势模型 <select id="std-tr-sel" style="width:140px"></select></label>
+        <span class="note" id="std-v2-unified" style="margin:0"></span>
         <span class="note" id="std-v2-cv" style="margin:0"></span>
       </div>
       <div class="note" id="std-v2-meta"></div>
@@ -385,7 +386,8 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
     <div id="tr-pane-gain">
     <div class="card trade-head">
       <div class="trade-head-top"><h2>模拟交易台 · 按定制模型的冻结预测机械买卖 <span class="badge gold">独立标签页</span></h2>
-        <button class="primary" id="vault-update" type="button" data-tip="所有已添加股票 × 所有能拉的数据源补到最新进度；每天 09:25 自动拉一次，点击也会登记一次全量补齐请求">更新数据</button></div>
+        <button class="primary" id="vault-update" type="button" data-tip="回查线上最新补齐存档并刷新本页；每天 09:25 自动拉一次，点击也会登记一次全量补齐请求">更新数据</button>
+        <span class="note" id="vault-last-check" style="margin:0;color:#fff;opacity:.9">尚未检查</span></div>
       <div class="desc tip-only">每只股票可选自己的定制模型，模型内再选版本。预测由训练池拟合、只在严格样本外回放；
         每天 09:25 拿到方向后按集合竞价开盘价调仓，按「判断把握度」决定买多少 / 减多少仓。
         默认参数来自训练池 5 折 walk-forward 选出的 5/5 逐段门禁候选。这里是历史回放，不是前向交易信号。</div>
@@ -441,7 +443,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
       <div class="card" id="tr-res-card">
         <h2>收益明细 <span class="badge" id="tr-badge"></span></h2>
         <div class="desc tip-only" id="tr-desc"></div>
-        <div class="note" id="tr-gain-model-note">模型口径：这一板块用的是 ST加加单票专项模型 V50（历史冻结版，1% 容错判分、用 T+1 09:25 盘前竞价，12 个冻结版本里当前选 cmb|ABD），是旧口径的历史回测；上线版交易策略 u_cons 不动。它和【胜率明细】不是同一套模型。</div>
+        <div class="note" id="tr-gain-model-note">统一模型口径：判断方向与【胜率明细】同源，都是 v2 联合轮冻结概率（joint_round30，冻结 b4ca679146bb…）里的 ins_all——p&gt;0.5 判涨、否则判跌，严格二值、无平局、不看 T+1 09:25 盘前竞价，每 30 天动态重学。09:25 竞价缺口、把握度仓位、涨跌停守卫、T+1、费用、上线版 u_cons 与波段对照都属于交易层执行与仓位，不参与方向判断。旧的 ST加加单票专项模型 V50（12 个版本）已从交易台移除，不再与胜率明细并排展示。</div>
         <div class="grid-stats" id="tr-stats"></div>
         <div class="next-card" id="tr-next"></div>
         <div id="tr-compare-wrap"><div style="font-weight:600;font-size:12.5px;margin:14px 0 7px" data-tip="同一时段、同一初始资金、同一费用设置下，日内定稿与多日波段两种模式并排；收益统一按收盘口径。波段只用 T 日收盘与 T+1 09:25 可得信息决定是否入场，入场后按区间上下沿挂限价，到期收盘卖出">两种模式对比 · 日内定稿 vs 多日波段</div>
@@ -527,9 +529,10 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
       <h2>胜率明细 · 最新口径 v2 <span class="badge" id="trv2-badge">最新</span></h2>
       <div class="desc tip-only">训练池上市到 2026-09-30、考核池 2026-10 起；严格二值判分（完全持平算涨）；2% 分大小波动；预测模型一律不看盘前竞价，竞价只做同向 / 反向对照。即时预测训练池与考核池各 9 项，趋势预测各 3 项，每格带样本数与可信区间。</div>
       <div class="btnbar" style="margin:0 0 10px">
-        <label class="ck">即时模型 <select id="trv2-ins-sel" style="width:140px"></select></label>
+        <label class="ck" id="trv2-ins-lab">即时模型 <select id="trv2-ins-sel" style="width:140px"></select></label>
         <label class="ck">趋势周期 <select id="trv2-h-sel" style="width:90px"><option value="T+3">T+3</option><option value="T+5">T+5</option></select></label>
-        <label class="ck">趋势模型 <select id="trv2-tr-sel" style="width:140px"></select></label>
+        <label class="ck" id="trv2-tr-lab">趋势模型 <select id="trv2-tr-sel" style="width:140px"></select></label>
+        <span class="note" id="trv2-unified" style="margin:0"></span>
         <span class="note" id="trv2-cv" style="margin:0"></span>
       </div>
       <div class="note" id="trv2-model-note">模型口径：这一板块用的是 2026-12-07 新口径 v2 的联合轮候选（冻结 b4ca679146bb），一律不看盘前竞价，每 30 天动态重学。两个下拉不是「两个模型」，而是两类预测：即时预测 T+1（3 个候选 ins_all / ins_mom / ins_state）与趋势预测 T+3、T+5（4 个候选 tr3_all / tr3_mom / tr5_all / tr5_mom）。默认按训练池 5 折门禁选 ins_all（4/5）与 tr3_all（5/5），不拿考核池成绩挑模型。</div>
@@ -1531,9 +1534,14 @@ function updateVault() {
   arr.push({ at: new Date().toISOString(), scope: 'all', codes: codes,
              sources: FV.sources || [], as_of: before });
   try { localStorage.setItem(key, JSON.stringify(arr.slice(-50))); } catch (e) { /* 隐私模式忽略 */ }
-  var note = '✓ 已登记更新请求（全量补齐，第 ' + arr.length + ' 次）：主标的 ' + codes.join('、') +
-    ' × ' + (FV.sources || []).length + ' 个数据源补到最新（当前数据收集到 ' + before +
+  var now = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  var note = '✓ 已登记更新请求（全量补齐，第 ' + arr.length + ' 次，检查时间 ' + now + '）：主标的 ' +
+    codes.join('、') + ' × ' + (FV.sources || []).length +
+    ' 个数据源补到最新（当前数据收集到 ' + before +
     '）；由 ' + (FV.update_command || '本地更新任务') + ' 执行，每天 09:25 自动拉一次';
+  /* 同步反馈：不管线上回查成功与否，按钮、检查时间、说明立刻变，不能让人觉得点了没反应 */
+  $('vault-update').textContent = '✓ 正在检查';
+  $('vault-last-check').textContent = '检查于 ' + now;
   $('vault-note').textContent = note;
   /* 点「更新数据」要真的回查线上最新存档并刷新整张卡，不能只登记一句请求。
      坑 GI：旧版读的是 12-05 冻结的 vault-manifest.json（as_of 永远 12-04），所以点了没变化。*/
@@ -1544,12 +1552,17 @@ function updateVault() {
       window.LAB_ONLINE_VAULT = m;
       renderVault();
       var after = vaultAsOf();
+      $('vault-update').textContent = '✓ 已刷新';
+      $('vault-last-check').textContent = '检查于 ' + now + ' · ' + String(m.at).slice(0, 16).replace('T', ' ');
       $('vault-note').textContent = note + (after > before
         ? '；线上数据仓已补齐到 ' + after + '（原 ' + before + '），本页已刷新；新增交易日需重新冻结预测'
         : '；线上数据仓已是最新 ' + after + '，本次没有新增交易日（最近补齐 ' +
           String(m.at).slice(0, 16).replace('T', ' ') + '）');
+      setTimeout(function () { $('vault-update').textContent = '更新数据'; }, 1800);
     }).catch(function () {
-      $('vault-note').textContent = note + '；单文件离线版无线上存档，数据收集到 ' + before;
+      $('vault-update').textContent = '更新数据';
+      $('vault-note').textContent = note + '；线上存档回查失败（网络或权限），数据收集到 ' + before +
+        '；可刷新页面后重试';
     });
 }
 function initTradeTab() {
@@ -2293,9 +2306,18 @@ function stdV2Panel(S, c) {
   };
   var ins = el(c.ins), hs = el(c.h), trs = el(c.tr);
   if (!ins || !hs || !trs) return;
-  opts(ins, Object.keys(S['即时预测']), S['默认']['即时预测']);
+  var U = S['统一'] && S['统一'].enabled ? S['统一'] : null;
+  if (U) {
+    // 统一成一套模型：只留 ins_all + 按周期固定的 tr3_all / tr5_all，不再给多个候选下拉
+    opts(ins, [U['即时']], U['即时']);
+    [c.insLab, c.trLab].forEach(function (id) { var x = el(id); if (x) x.style.display = 'none'; });
+    el(c.unified).textContent = '统一模型：' + U['即时'] + '（T+1） + ' + U['趋势']['T+3'] +
+      '（T+3） / ' + U['趋势']['T+5'] + '（T+5）· 与模拟收益同源 · 冻结 ' + String(U['冻结']).slice(0, 12);
+  } else {
+    opts(ins, Object.keys(S['即时预测']), S['默认']['即时预测']);
+  }
   var fillTrend = function () {
-    var h = hs.value, ks = Object.keys(S['趋势预测'][h]);
+    var h = hs.value, ks = U ? [U['趋势'][h]] : Object.keys(S['趋势预测'][h]);
     var keep = trs.value;
     opts(trs, ks, ks.indexOf(keep) >= 0 ? keep : (ks.indexOf(S['默认']['趋势预测']) >= 0 ? S['默认']['趋势预测'] : ks[0]));
     el(c.hLabel).textContent = h;
@@ -2328,10 +2350,12 @@ function renderStdV2() {
   window.__stdV2Done = true;
   stdV2Panel(S, { ins: 'std-ins-sel', h: 'std-h-sel', tr: 'std-tr-sel',
     insTbl: 'std-ins-tbl', trTbl: 'std-tr-tbl', meta: 'std-v2-meta', cv: 'std-v2-cv',
-    hLabel: 'std-h-label', insName: 'std-v2-ins-name', trName: 'std-v2-tr-name' });
+    hLabel: 'std-h-label', insName: 'std-v2-ins-name', trName: 'std-v2-tr-name',
+    insLab: 'std-ins-lab', trLab: 'std-tr-lab', unified: 'std-v2-unified' });
   stdV2Panel(S, { ins: 'trv2-ins-sel', h: 'trv2-h-sel', tr: 'trv2-tr-sel',
     insTbl: 'trv2-ins-tbl', trTbl: 'trv2-tr-tbl', meta: 'trv2-meta', cv: 'trv2-cv',
-    hLabel: 'trv2-h-label', insName: 'trv2-ins-name', trName: 'trv2-tr-name' });
+    hLabel: 'trv2-h-label', insName: 'trv2-ins-name', trName: 'trv2-tr-name',
+    insLab: 'trv2-ins-lab', trLab: 'trv2-tr-lab', unified: 'trv2-unified' });
 }
 /* 逐格下钻：胜率明细里任一数据点都能点开 constituent 逐日清单 */
 var STD_DET = { key: '', page: 0, size: 100 };
