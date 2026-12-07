@@ -100,7 +100,8 @@ td .grp{color:var(--sub);font-size:11px;font-weight:500;margin-left:6px}
           <option value="unified_v2">统一模型 v2</option>
           <option value="momentum">动量分档模型</option>
           <option value="always_down">常数跌基线</option>
-          <option value="food_sector">食品板块预测模型</option></select></div>
+          <option value="food_sector">食品板块预测模型</option>
+          <option value="food_opt">食品板块优化预测模型</option></select></div>
         <div class="fi fi-wide"><label for="lq-strategy">交易策略模型</label><select id="lq-strategy">
           <option value="instant">即时策略模式</option>
           <option value="t2">T+2策略模式</option>
@@ -109,7 +110,8 @@ td .grp{color:var(--sub);font-size:11px;font-weight:500;margin-left:6px}
           <option value="uw_zero">u_cons + 披露窗口空仓</option>
           <option value="uhw_zero">竞价只动一半 + 披露窗口空仓</option>
           <option value="food_sector_strategy">食品板块交易策略模型</option>
-          <option value="food_per_stock_strategy">食品板块逐票交易策略模型</option></select></div>
+          <option value="food_per_stock_strategy">食品板块逐票交易策略模型</option>
+          <option value="food_opt_strategy">食品板块优化交易策略模型</option></select></div>
         <div class="fi"><label for="lq-from">模拟时间段</label><input type="date" id="lq-from"></div>
         <div class="fi"><label for="lq-to">至</label><input type="date" id="lq-to"></div>
         <div class="fi"><label for="lq-cap">初始资金</label><input type="number" id="lq-cap" value="100000" min="1000" step="1000"></div>
@@ -243,9 +245,10 @@ function runQuery() {
     var r = tg ? replay(st, tg, P.from, P.to, cap)
                : { final: null, total: null, avgEx: null, low: null, high: null, n: 0 };
     r.label = st.label; r.code = st.code; r.group = st.group; r.sub = st.sub; r.days = st.days;
-    r.wT = winRate(st, jd.T, P.from, P.to, 1);
-    r.wT2 = winRate(st, jd.T2, P.from, P.to, 3);
-    r.wT4 = winRate(st, jd.T4, P.from, P.to, 5);
+    var dirs = jd.per_stock ? (jd.per_stock[st.code] || null) : jd;
+    r.wT = dirs ? winRate(st, dirs.T, P.from, P.to, 1) : null;
+    r.wT2 = dirs ? winRate(st, dirs.T2, P.from, P.to, 3) : null;
+    r.wT4 = dirs ? winRate(st, dirs.T4, P.from, P.to, 5) : null;
     return r;
   });
   LAST = { judge: jd.label, strategy: stg.label, start: P.start, end: P.end, cap: cap };
