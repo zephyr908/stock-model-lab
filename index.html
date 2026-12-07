@@ -32,6 +32,8 @@ header .chip{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,
 .res-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px}
 .res-head h2{margin:0}
 .res-head .res-note{font-size:11.5px;color:var(--sub);margin:3px 0 0;flex-basis:100%}
+.res-mode{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub)}
+.res-mode select{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:6px}
 .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:18px 24px 40px;max-width:1680px;margin:0 auto}
 .tabs{display:flex;gap:8px;padding:0 24px;margin:16px auto 0;max-width:1680px}
 .tab{border:1px solid var(--line);background:#fff;color:var(--sub);border-radius:9px 9px 0 0;
@@ -419,6 +421,9 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
       </div></div>
       <div class="card" id="tr-res-card">
         <div class="res-head"><h2>收益明细 <span class="badge tip-only" id="tr-badge"></span></h2>
+          <div class="res-mode"><label for="tr-mode">交易策略模式</label>
+            <select id="tr-mode"><option value="instant" selected>即时策略模式</option>
+              <option value="t2">T+2策略模式</option><option value="t4">T+4策略模式</option></select></div>
           <div class="note res-note tip-only" id="tr-note" style="margin:0"></div></div>
         <div class="desc tip-only" id="tr-desc"></div>
         <div class="note tip-only" id="tr-gain-model-note">统一模型口径：判断方向与【胜率明细】同源，都是 v2 联合轮冻结概率（joint_round30，冻结 b4ca679146bb…）里的 ins_all——p&gt;0.5 判涨、否则判跌，严格二值、无平局、不看当日 09:25 盘前竞价，每 30 天动态重学。09:25 竞价缺口、把握度仓位、涨跌停守卫、T+1、费用、上线版 u_cons 与波段对照都属于交易层执行与仓位，不参与方向判断。旧的 ST加加单票专项模型 V50（12 个版本）已从交易台移除，不再与胜率明细并排展示。</div>
@@ -466,7 +471,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
           <div class="pr"><div class="l" data-tip="盘前涨停无法买入 · 盘前跌停无法卖出（±5%）">盘前涨跌停约束<small class="tip-only">盘前涨停无法买入 · 盘前跌停无法卖出（±5%）</small></div><div class="c">
             <select id="tr-limit"><option value="1" selected>开启（±5%）</option><option value="0">关闭（旧口径对照）</option></select></div></div>
           <div class="pr"><div class="l" data-tip="上线版 u_cons：资金分两份——日内定稿仓位 + 5 日波段仓位（只有昨天日内仓位≥4 成时波段才上），按两边近 60 天波动分钱，每 5 天调一次；旧上线版 base_cap7：近一年区间高位时压低仓位上限">交易策略<small class="tip-only">上线版 u_cons 组合 / 旧上线版 base_cap7 / 原定稿</small></div><div class="c">
-            <select id="tr-cap"><option value="2" selected>上线版 · 日内+波段共识组合（u_cons）</option><option value="3">可选对比 · u_cons + 日历窗口空仓（uw_zero，证据弱）</option><option value="4">可选对比 · 竞价只动一半 + 日历窗口空仓（uhw_zero，证据弱）</option><option value="1">旧上线版 · base_cap7 仓位上限</option><option value="0">关闭（原定稿对照）</option></select></div></div>
+            <select id="tr-cap"><option value="5" selected>按【交易策略模式】下拉</option><option value="2">上线版 · 日内+波段共识组合（u_cons）</option><option value="3">可选对比 · u_cons + 日历窗口空仓（uw_zero，证据弱）</option><option value="4">可选对比 · 竞价只动一半 + 日历窗口空仓（uhw_zero，证据弱）</option><option value="1">旧上线版 · base_cap7 仓位上限</option><option value="0">关闭（原定稿对照）</option></select></div></div>
           <div class="pr"><div class="l" data-tip="09:25 盘前信息收集完到下单的最少分钟数">盘前操作窗口<small class="tip-only">09:25 盘前信息收集完到下单的最少分钟数</small></div><div class="c">
             <select id="tr-latency"><option value="5" selected>5 分钟 · 09:30 下单</option>
               <option value="10">10 分钟 · 09:35 下单</option><option value="15">15 分钟 · 09:40 下单</option>
@@ -2015,9 +2020,13 @@ function runBacktest(feedback) {
   if (!M.pos_cap) capOn = false;
   // 上线版 u_cons：逐日总目标仓位由 Python 统一时钟引擎算出（守卫前），只对定稿版本生效；守卫 / 费用 / T+1 仍走下面同一段
   // 第十四轮可选对比（不是上线版）：3 = uw_zero 披露窗口空仓；4 = uhw_zero 竞价只动一半 + 披露窗口空仓
+  // 交易策略模式（默认即时）：三套冻结仓位串，各自以 ins_all / tr3_all / tr5_all 为主导；5 = 按下拉走
+  var SM = M.strategy_modes || {}, modeKey = $('tr-mode') ? $('tr-mode').value : 'instant';
+  var modeOn = stratSel === '5' && !!(SM.modes || {})[modeKey];
   var ALT = M.alt_targets || {}, altKey = stratSel === '3' ? 'uw_zero' : stratSel === '4' ? 'uhw_zero' : null;
-  var UT = altKey ? ((ALT[altKey] || {}).target || null) : (stratSel === '2' ? (M.ucons_target || null) : null);
-  var utName = altKey || 'u_cons', uconsOn = !!UT && best === M.final;
+  var UT = modeOn ? SM.modes[modeKey].target
+         : altKey ? ((ALT[altKey] || {}).target || null) : (stratSel === '2' ? (M.ucons_target || null) : null);
+  var utName = modeOn ? modeKey : (altKey || 'u_cons'), uconsOn = !!UT && best === M.final;
   var P = tradePeriod(M), from = P.from, to = P.to;
   // 09:25 成交价：CUM[i]=close(T_i)/close(T_0)，px[i]=CUM[i]×(1+gap[i])
   var px = [], cum0 = 1;
@@ -2156,7 +2165,8 @@ function runBacktest(feedback) {
   }).join('');
   $('tr-badge').textContent = (ST.name || ST.code || '') + ' · ' + (M.short || M.name || '') + ' · ' + best +
     ' · ' + P.label + ' ' + P.start + '→' + P.end +
-    (confOn ? ' · 按把握调仓' : ' · 固定仓位') + (uconsOn ? (altKey ? ' · 可选对比 ' + altKey + ' 组合' : ' · 上线版 u_cons 组合') : capOn ? ' · 区间位置仓位上限' : '');
+    (confOn ? ' · 按把握调仓' : ' · 固定仓位') +
+    (uconsOn ? (modeOn ? ' · ' + (SM.modes[modeKey].label || modeKey) : altKey ? ' · 可选对比 ' + altKey + ' 组合' : ' · 上线版 u_cons 组合') : capOn ? ' · 区间位置仓位上限' : '');
   var mode = '0925';
   var chain = mode === '0900'
     ? '盘前信息 09:00 收集完（T 日盘后 + 隔夜）→ 09:15–09:25 挂集合竞价单 → 09:25 撮合成交 · 成交价 = 开盘价 · 盘前涨停无法买入 / 跌停无法卖出'
@@ -2168,7 +2178,8 @@ function runBacktest(feedback) {
     '（' + P.n + ' 个交易日） · ' + chain + ' · 窗口滑点 ×' +
     (latency / 5).toFixed(1) + ' · 把握度 ' + defn +
     ' · 仓位表 [' + tab.map(function (x) { return x.toFixed(2); }).join(', ') + ']' +
-    ' · 门槛 ' + gate + ' 档' + (uconsOn ? ' · 交易策略 ' + utName + '：日内定稿仓位与 5 日波段（昨天日内仓位≥0.4 才开）按近 60 天波动风险平价分钱，每 5 天调权' +
+    ' · 门槛 ' + gate + ' 档' + (uconsOn && modeOn ? ' · 交易策略 ' + (SM.modes[modeKey].label || modeKey)
+      : uconsOn ? ' · 交易策略 ' + utName + '：日内定稿仓位与 5 日波段（昨天日内仓位≥0.4 才开）按近 60 天波动风险平价分钱，每 5 天调权' +
       (altKey === 'uw_zero' ? '；交易日落在 1/15–1/31、4/15–5/6、8/15–8/31、10/15–10/31 日历窗口时空仓（第十五轮复查：按真实财报发布日不成立，效果来自几次大跌月份，证据弱，只作对比）' :
        altKey === 'uhw_zero' ? '；日内份只让 09:25 竞价动一半（半份今天 + 半份昨天），日历窗口空仓（证据弱，只作对比）' : '') : capOn ? ' · 仓位上限 = 0.3 + 0.7 × 近 7 天 7 日预判判涨占比（base_cap7）' : ' · 无仓位上限') + ' · 佣金 ' + (fee * 10000).toFixed(1) + '‱ ×2 · 印花税 ' +
     (tax * 1000).toFixed(1) + '‰（减仓）· 滑点 ' + (slip * 10000).toFixed(1) + '‱ ×2';
@@ -2192,7 +2203,7 @@ function runBacktest(feedback) {
 /* 「恢复默认」按钮已删除（用户 2026-12-07 15:40）；复位逻辑保留为内部函数供校验使用。*/
 function resetTradeDefaults() {
   TRADE_RANGE = 'all'; STRATEGY_DATE = ''; CAL_MONTH = '';
-  ['tr-capital:100000', 'tr-pos:100', 'tr-buy:up', 'tr-limit:1', 'tr-cap:2', 'tr-latency:5',
+  ['tr-capital:100000', 'tr-pos:100', 'tr-buy:up', 'tr-limit:1', 'tr-cap:5', 'tr-mode:instant', 'tr-latency:5',
    'tr-fee:2.5', 'tr-tax:1', 'tr-slip:2', 'tr-bigline:2'].forEach(function (s) {
     var q = s.split(':'); $(q[0]).value = q[1];
   });
@@ -2259,6 +2270,7 @@ function boot() {
   });
   $('tr-latency').onchange = function () { runBacktest(true); };
   $('tr-cap').onchange = function () { runBacktest(true); };
+  $('tr-mode').onchange = function () { runBacktest(true); };
   $('tr-run').onclick = function () { runBacktest(true); };
   $('tr-ticket').onchange = function () { renderTradeSelectors('ticket'); runBacktest(true); };
   $('tr-model').onchange = function () { renderTradeSelectors('model'); runBacktest(true); };
