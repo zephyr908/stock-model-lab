@@ -1481,8 +1481,9 @@ function renderVault() {
     $('vault-sets').innerHTML = sets.join('');
     $('vault-sets').setAttribute('data-online-vault', '1');
     $('vault-online').textContent = '线上已补齐 ' + esc(String(OV.at).slice(0, 16).replace('T', ' ')) + ' · ' +
-      OV.codes.length + ' 只股票 × ' + OV.dimensions + ' 个维度 · 共 ' + OV.total_rows + ' 行 · 本次新增 ' +
-      (oc.appended + Object.keys(OV.global_sources || {}).reduce(function (a, k) { return a + (OV.global_sources[k].appended || 0); }, 0)) +
+      OV.codes.length + ' 只股票 × ' + OV.dimensions + ' 个维度 · 共 ' + OV.total_rows + ' 行 · 本次全量新增 ' +
+      (Object.keys(OV.per_code).reduce(function (a, k) { return a + (OV.per_code[k].appended || 0); }, 0) +
+       Object.keys(OV.global_sources || {}).reduce(function (a, k) { return a + (OV.global_sources[k].appended || 0); }, 0)) +
       ' 行 · 分钟仓已积累 ' + (OV.minute.trading_days || 0) + ' 个交易日（到 ' + esc(OV.minute.last || '—') +
       '）· 已存档 full-vault.json（' + String(OV.sha256 || '').slice(0, 12) + '），本地快照 ' + (OV.snapshots || []).length + ' 条';
   } else {
