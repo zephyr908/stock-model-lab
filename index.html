@@ -1711,15 +1711,15 @@ function renderForwardBody(F, C) {
     return '<div class="ni ' + (x[2] || '') + '"><div class="lb">' + esc(x[0]) + '</div>' +
       '<div class="vl">' + esc(x[1]) + '</div></div>';
   }).join('') + '</div>' +
-    '<div class="nn">当日 09:25 前向策略：方向由已冻结定稿依据在该日 09:25 信息集下算出，' +
+    '<div class="nn">' + (F.target_date === C.asOf ? '当日' : '历史') + ' 09:25 前向策略：方向由已冻结定稿依据在该日 09:25 信息集下算出，' +
     '价格取 T+1 09:25 可得成交价，未使用该日收益或结果；股数按整手 100 股换算。' +
     '基准日 ' + esc(F.T || '') + '，检查于 ' + esc(String(F.checked_at || '').slice(11, 19)) +
     '，最远可选 ' + esc(C.max) + '。 09:25 竞价 ' + pct(Number(st.gap || 0)) + '。</div>';
 }
 function renderStrategyBody(S, C) {
   var sel = STRATEGY_DATE, nd = S.M.next_dates || [], j = nd.indexOf(sel);
-  var FW = TRADE.forward_strategy || null;
-  if (FW && FW.target_date === sel && j < 0) return renderForwardBody(FW, C);
+  var HIST = TRADE.forward_strategy_history || {};
+  if (j < 0 && HIST[sel]) return renderForwardBody(HIST[sel], C);
   var note = '方向取已冻结预测串、价格取 T+1 09:25 可得成交价，未使用该日收益或结果；' +
              '股数按整手 100 股换算。本页是历史回放，不产生真实世界的前向交易信号。';
   if (j < 0 || C.max < sel) {
