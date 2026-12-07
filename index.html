@@ -158,6 +158,13 @@ main{min-width:0}
 .next-card .nh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:13px;
   font-weight:600;color:var(--ink);margin-bottom:9px}
 .next-card .nh span{font-size:11px;font-weight:400;color:var(--sub)}
+.next-card .nh-right{display:flex;align-items:center;gap:10px}
+.next-card .nh-date{font-size:12.5px;font-weight:600;color:var(--accent)}
+.cal-btn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;font-size:12px;line-height:1.2}
+.cal-btn svg{flex:none}
+.fee-split{font-size:10px;color:var(--sub);margin-top:3px;line-height:1.35}
+.v2-period{font-size:12.5px;font-weight:600;color:var(--accent);margin:0 0 10px}
+.v2-sub{font-weight:600;font-size:12.5px;margin:14px 0 7px}
 .next-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
 .next-grid .ni{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .next-grid .ni .lb{font-size:10.5px;color:var(--sub)}
@@ -469,7 +476,8 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
     <div class="card" id="trv2-card">
       <h2>胜率明细 · 最新口径 v2 <span class="badge" id="trv2-badge">最新</span></h2>
       <div class="desc tip-only">训练池上市到 2026-09-30、考核池 2026-10 起；严格二值判分（完全持平算涨）；2% 分大小波动；预测模型一律不看盘前竞价，竞价只做同向 / 反向对照。即时预测训练池与考核池各 9 项，趋势预测各 3 项，每格带样本数与可信区间。</div>
-      <div class="btnbar" style="margin:0 0 10px">
+      <div class="v2-period" id="trv2-period"></div>
+      <div class="btnbar tip-only" style="margin:0 0 10px">
         <label class="ck" id="trv2-ins-lab">即时模型 <select id="trv2-ins-sel" style="width:140px"></select></label>
         <label class="ck">趋势周期 <select id="trv2-h-sel" style="width:90px"><option value="T+3">T+3</option><option value="T+5">T+5</option></select></label>
         <label class="ck" id="trv2-tr-lab">趋势模型 <select id="trv2-tr-sel" style="width:140px"></select></label>
@@ -478,10 +486,13 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
       </div>
       <div class="note tip-only" id="trv2-model-note">模型口径：这一板块用的是 2026-12-07 新口径 v2 的联合轮候选（冻结 b4ca679146bb），一律不看盘前竞价，每 30 天动态重学。两个下拉不是「两个模型」，而是两类预测：即时预测 T+1（3 个候选 ins_all / ins_mom / ins_state）与趋势预测 T+3、T+5（4 个候选 tr3_all / tr3_mom / tr5_all / tr5_mom）。默认按训练池 5 折门禁选 ins_all（4/5）与 tr3_all（5/5），不拿考核池成绩挑模型。</div>
       <div class="note tip-only" id="trv2-meta"></div>
-      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">即时预测 T+1 <span class="note" id="trv2-ins-name"></span></div>
+      <div class="v2-sub">即时预测 T+1 <span class="note" id="trv2-ins-name"></span></div>
       <div class="scroll"><table id="trv2-ins-tbl"></table></div>
-      <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">趋势预测 <span id="trv2-h-label">T+3</span> <span class="note" id="trv2-tr-name"></span></div>
+      <div class="v2-sub">趋势预测 T+3 <span class="note" id="trv2-tr-name"></span></div>
       <div class="scroll"><table id="trv2-tr-tbl"></table></div>
+      <div class="v2-sub">趋势预测 T+5 <span class="note" id="trv2-tr-name5"></span></div>
+      <div class="scroll"><table id="trv2-tr-tbl5"></table></div>
+      <span class="tip-only" id="trv2-h-label">T+3</span>
       <div class="note tip-only">胜率高于五成标红、低于五成标绿（沿用网页涨跌色）；可信区间为 Wilson 95%，样本小的时候区间会很宽，不能当定论。默认版本按训练池 5 折门禁选，不拿考核池成绩挑模型。</div>
     </div>
    </div><!-- /tr-pane-metrics -->
@@ -1447,7 +1458,18 @@ function renderVaultScope() {
     (((window.LAB_ONLINE_VAULT || {}).codes || []).join('、') || ($('tr-ticket') ? $('tr-ticket').value : '')) +
     ' · 下方逐个维度列出真实补齐日期与行数，板块与全局源一并列出';
 }
-window.addEventListener('load', function () { if (window.LAB_ONLINE_VAULT) renderVault(); });
+var VAULT_CHECK_KEY = 'wb_vault_last_check';
+function setVaultCheck(s) {
+  $('vault-last-check').textContent = s;
+  try { localStorage.setItem(VAULT_CHECK_KEY, s); } catch (e) { /* 隐私模式忽略 */ }
+}
+window.addEventListener('load', function () {
+  if (window.LAB_ONLINE_VAULT) renderVault();
+  try {
+    var s = localStorage.getItem(VAULT_CHECK_KEY);
+    if (s) $('vault-last-check').textContent = s;
+  } catch (e) { /* 隐私模式忽略 */ }
+});
 function updateVault() {
   var st = vaultStock(), v = TRADE.data_vault || {}, FV = TRADE.full_vault || {};
   var OVl = window.LAB_ONLINE_VAULT;
@@ -1467,7 +1489,7 @@ function updateVault() {
     '）；由 ' + (FV.update_command || '本地更新任务') + ' 执行，每天 09:25 自动拉一次';
   /* 同步反馈：不管线上回查成功与否，按钮、检查时间、说明立刻变，不能让人觉得点了没反应 */
   $('vault-update').textContent = '✓ 正在检查';
-  $('vault-last-check').textContent = '检查于 ' + now;
+  setVaultCheck('检查于 ' + now);
   $('vault-note').textContent = note;
   /* 点「更新数据」要真的回查线上最新存档并刷新整张卡，不能只登记一句请求。
      坑 GI：旧版读的是 12-05 冻结的 vault-manifest.json（as_of 永远 12-04），所以点了没变化。*/
@@ -1479,7 +1501,7 @@ function updateVault() {
       renderVault();
       var after = vaultAsOf();
       $('vault-update').textContent = '✓ 已刷新';
-      $('vault-last-check').textContent = '检查于 ' + now + ' · ' + String(m.at).slice(0, 16).replace('T', ' ');
+      setVaultCheck('检查于 ' + now + ' · ' + String(m.at).slice(0, 16).replace('T', ' '));
       $('vault-note').textContent = note + (after > before
         ? '；线上数据仓已补齐到 ' + after + '（原 ' + before + '），本页已刷新；新增交易日需重新冻结预测'
         : '；线上数据仓已是最新 ' + after + '，本次没有新增交易日（最近补齐 ' +
@@ -1487,7 +1509,7 @@ function updateVault() {
       setTimeout(function () { $('vault-update').textContent = '更新数据'; }, 1800);
     }).catch(function () {
       $('vault-update').textContent = '更新数据';
-      $('vault-last-check').textContent = '检查于 ' + now + ' · 线上存档回查失败';
+      setVaultCheck('检查于 ' + now + ' · 线上存档回查失败');
       $('vault-note').textContent = note + '；线上存档回查失败（网络或权限），数据收集到 ' + before +
         '；可刷新页面后重试';
     });
@@ -1507,7 +1529,7 @@ var DETAIL_HEAD = ['基准日', 'T+1 预测', 'T+1 对错', 'T+3 预测', 'T+3 �
 /* 趋势预测（T+3 / T+5）只读已冻结的胜率明细逐日数据：tr3_all / tr5_all 概率与 T+3 / T+5 累计涨跌。
    概率 >0.5 判涨、<=0.5 判跌，严格二值（完全持平算涨）。
    累计涨跌为空有两种情况：验证日还没到 → 「时间未到」；窗口内有不计分日 → 「不计分」。*/
-var TREND_MAP = null, REPLAY_NEXT_DATES = [];
+var TREND_MAP = null, REPLAY_NEXT_DATES = [], REPLAY_RET = [];
 function trendRow(date) {
   var X = window.LAB_STD_V2_DETAIL;
   if (!X || !X.days) return null;
@@ -1521,16 +1543,32 @@ function trendPred(row, pidx) {
   var p = row ? row[pidx] : null;
   return p === null || p === undefined ? '—' : (p > 0.5 ? '涨' : '跌');
 }
-function trendJudge(row, pidx, ridx, i, hnum) {
-  if (!row) return '<span class="jbadge">—</span>';
-  var p = row[pidx], r = row[ridx];
-  if (p === null || p === undefined) return '<span class="jbadge">—</span>';
-  if (r === null || r === undefined || !isFinite(r)) {
-    // 基准日 i 的 T+h 验证日 = next_dates[i+h-1]；越界说明那天还没到
-    if (i + hnum - 1 >= REPLAY_NEXT_DATES.length)
-      return '<span class="jbadge pending">时间未到</span>';
-    return '<span class="jbadge excluded">不计分</span>';
+/* T+h 累计涨跌 = 逐交易日结算涨跌 R0 复利；索引就是交易日，不是自然日。
+   只按「验证日是否已揭晓」判时间边界，不再套即时预测的不计分日掩码。 */
+function trendCum(i, hnum) {
+  if (i + hnum - 1 >= REPLAY_RET.length) return null;
+  var v = 1;
+  for (var k = i; k < i + hnum; k++) {
+    if (REPLAY_RET[k] === null || REPLAY_RET[k] === undefined || !isFinite(REPLAY_RET[k])) return null;
+    v *= 1 + REPLAY_RET[k];
   }
+  return v - 1;
+}
+function trendLevel(row, pidx) {
+  var p = row ? row[pidx] : null;
+  if (p === null || p === undefined || !isFinite(p)) return '—';
+  var dev = Math.abs(p - 0.5);
+  return (dev >= 0.4 ? 4 : dev >= 0.3 ? 3 : dev >= 0.2 ? 2 : dev >= 0.1 ? 1 : 0) + ' 档';
+}
+function trendJudge(row, pidx, i, hnum) {
+  if (!row) return '<span class="jbadge">—</span>';
+  var p = row[pidx];
+  if (p === null || p === undefined || !isFinite(p)) return '<span class="jbadge">—</span>';
+  // 基准日 i 的 T+h 验证日 = next_dates[i+h-1]；越界说明那天还没到
+  if (i + hnum - 1 >= REPLAY_NEXT_DATES.length)
+    return '<span class="jbadge pending">时间未到</span>';
+  var r = trendCum(i, hnum);
+  if (r === null) return '<span class="jbadge excluded">不计分</span>';
   var ok = p > 0.5 ? r >= 0 : r < 0;
   return '<span class="jbadge ' + (ok ? 'pos' : 'neg') + '">' + (ok ? '对' : '错') + '</span>';
 }
@@ -1689,29 +1727,46 @@ function renderStrategyCalendar(C) {
 }
 /* 当日 09:25 前向策略：由 forward_strategy.py 在 09:25 信息集下算出，只搬结果不重算，
    也绝不加载该日收盘 / 收益。这样 09:25 拉到盘前竞价信息的当天就能直接出策略。*/
-function renderForwardBody(F, C) {
-  var st = F, sh = Number(st.shares || 0), px = Number(st.price_0925 || 0);
-  var items = [
-    ['交易日', F.target_date],
-    ['冻结方向', DIRS[st.direction_code === undefined ? 1 : Number(st.direction_code)]],
-    ['把握档', (st.level === undefined ? 0 : st.level) + ' 档'],
-    ['当前仓位', pct(Number(st.cur_exposure || 0), 0)],
-    ['目标仓位', pct(Number(st.target_exposure || 0), 0)],
-    ['仓位规则', (st.rule || 'u_cons') + ' 组合'],
-    ['建议动作', st.action || '不动', 'hi'],
-    ['股数（100 股/手）', (sh < 0 ? '−' : '') + String(Math.abs(sh)) + ' 股'],
-    ['09:25 成交价', px ? px.toFixed(2) + ' 元' : '—'],
-    ['成交金额', Number(st.amount_yuan || 0).toFixed(0) + ' 元'],
-    ['预估费用', Number(st.cost_yuan || 0).toFixed(2) + ' 元']
-  ];
+/* 12 项指标统一渲染：x = [名称, 值, 高亮类, 小字分项] */
+function nextItems(items) {
   return '<div class="next-grid">' + items.map(function (x) {
     return '<div class="ni ' + (x[2] || '') + '"><div class="lb">' + esc(x[0]) + '</div>' +
-      '<div class="vl">' + esc(x[1]) + '</div></div>';
-  }).join('') + '</div>' +
+      '<div class="vl">' + esc(x[1]) + '</div>' +
+      (x[3] ? '<div class="fee-split">' + esc(x[3]) + '</div>' : '') + '</div>';
+  }).join('') + '</div>';
+}
+function actionText(a) {
+  if (a === '买入' || a === '买进') return '买进';
+  if (a === '不动' || a === '不操作' || !a) return '不操作';
+  return a;
+}
+function trendItems(row) {
+  return [['模型预测T+3', trendPred(row, 8)], ['T+3把握度', trendLevel(row, 8)],
+    ['模型预测T+5', trendPred(row, 10)], ['T+5把握度', trendLevel(row, 10)]];
+}
+function renderForwardBody(F, C) {
+  var st = F, sh = Number(st.shares || 0), px = Number(st.price_0925 || 0);
+  var amt = Number(st.amount_yuan || 0), tot = Number(st.cost_yuan || 0);
+  // 与导出脚本同口径：佣金 2.5/万、印花税 1/千（仅卖出）、滑点 2/万；按权重分摊到已冻结总费用
+  var w = [2.5 / 10000, sh < 0 ? 1 / 1000 : 0, 2 / 10000], sw = w[0] + w[1] + w[2];
+  var fp = w.map(function (x) { return tot * x / sw; });
+  var feeSub = '佣金 ' + fp[0].toFixed(2) + ' · 印花税 ' + fp[1].toFixed(2) + ' · 滑点 ' + fp[2].toFixed(2);
+  var gap = Number(st.gap || 0);
+  var items = [
+    ['模型预测T+1', DIRS[st.direction_code === undefined ? 1 : Number(st.direction_code)]],
+    ['T+1把握度', (st.level === undefined ? 0 : st.level) + ' 档'],
+    ['盘前竞价方向', gap >= 0 ? '涨' : '跌'],
+    ['建议动作', actionText(st.action), 'hi'],
+    ['成交股数', (sh < 0 ? '−' : '') + String(Math.abs(sh)) + ' 股'],
+    ['成交价格', px ? px.toFixed(2) + ' 元' : '—', '', '09:30 开盘价'],
+    ['成交金额', amt.toFixed(0) + ' 元'],
+    ['手续费用', tot.toFixed(2) + ' 元', '', feeSub]
+  ].concat(trendItems(trendRow(F.T)));
+  return nextItems(items) +
     '<div class="nn">' + (F.target_date === C.asOf ? '当日' : '历史') + ' 09:25 前向策略：方向由已冻结定稿依据在该日 09:25 信息集下算出，' +
     '价格取 T+1 09:25 可得成交价，未使用该日收益或结果；股数按整手 100 股换算。' +
     '基准日 ' + esc(F.T || '') + '，检查于 ' + esc(String(F.checked_at || '').slice(11, 19)) +
-    '，最远可选 ' + esc(C.max) + '。 09:25 竞价 ' + pct(Number(st.gap || 0)) + '。</div>';
+    '，最远可选 ' + esc(C.max) + '。 09:25 竞价 ' + pct(gap) + '。</div>';
 }
 function renderStrategyBody(S, C) {
   var sel = STRATEGY_DATE, nd = S.M.next_dates || [], j = nd.indexOf(sel);
@@ -1750,18 +1805,19 @@ function renderStrategyBody(S, C) {
   var shares = px > 0 ? Math.floor(amt / px / 100) * 100 : 0;
   var act = blockedAct || (delta > 1e-9 ? '买入' : delta < -1e-9 ? '卖出' : '不动');
   var cost = amt * S.fee + amt * S.slip + (delta < 0 ? amt * S.tax : 0);
+  var feeSub = '佣金 ' + (amt * S.fee).toFixed(2) + ' · 印花税 ' +
+    (delta < 0 ? (amt * S.tax).toFixed(2) : '0.00') + ' · 滑点 ' + (amt * S.slip).toFixed(2);
   var items = [
-    ['交易日', sel], ['冻结方向', DIRS[d]], ['把握档', q + ' 档'],
-    ['当前仓位', pct(cur, 0)], ['目标仓位', pct(target, 0)],
-    ['仓位规则', S.uconsOn ? (S.utName || 'u_cons') + ' 组合' : (capj !== null && capj !== undefined) ? '上限 ' + pct(capj, 0) : '不设'],
-    ['建议动作', act, 'hi'], ['股数（100 股/手）', (delta < -1e-9 ? '−' : '') + String(shares) + ' 股'],
-    ['09:25 成交价', px ? px.toFixed(2) + ' 元' : '—'],
-    ['成交金额', amt.toFixed(0) + ' 元'], ['预估费用', cost.toFixed(2) + ' 元']
-  ];
-  return '<div class="next-grid">' + items.map(function (x) {
-    return '<div class="ni ' + (x[2] || '') + '"><div class="lb">' + esc(x[0]) + '</div>' +
-      '<div class="vl">' + esc(x[1]) + '</div></div>';
-  }).join('') + '</div>' +
+    ['模型预测T+1', DIRS[d]],
+    ['T+1把握度', q + ' 档'],
+    ['盘前竞价方向', gp >= 0 ? '涨' : '跌'],
+    ['建议动作', actionText(act), 'hi'],
+    ['成交股数', (delta < -1e-9 ? '−' : '') + String(shares) + ' 股'],
+    ['成交价格', px ? px.toFixed(2) + ' 元' : '—', '', '09:30 开盘价'],
+    ['成交金额', amt.toFixed(0) + ' 元'],
+    ['手续费用', cost.toFixed(2) + ' 元', '', feeSub]
+  ].concat(trendItems(trendRow((S.M.dates || [])[j])));
+  return nextItems(items) +
     '<div class="nn">' + note + ' 09:25 竞价 ' + pct(gp) +
     '；当前仓位取所选时段回放中该日调仓前的仓位。</div>';
 }
@@ -1771,8 +1827,14 @@ function renderStrategyCard(S) {
   var C = calInfo();
   if (!STRATEGY_DATE || !C.set[STRATEGY_DATE] || STRATEGY_DATE > C.max) STRATEGY_DATE = defaultStrategyDate(C);
   if (!CAL_MONTH) CAL_MONTH = STRATEGY_DATE.slice(0, 7);
+  var ICON = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" ' +
+    'stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2" y="3.5" width="12" height="10.5" rx="2"/>' +
+    '<path d="M2 6.5h12M5.5 2v3M10.5 2v3"/><circle cx="5.5" cy="9.8" r=".8" fill="currentColor" stroke="none"/>' +
+    '<circle cx="8" cy="9.8" r=".8" fill="currentColor" stroke="none"/>' +
+    '<circle cx="10.5" cy="9.8" r=".8" fill="currentColor" stroke="none"/></svg>';
   $('tr-next').innerHTML = '<div class="nh">自选交易日策略' +
-    '<button class="ghost" id="cal-open" type="button">日历</button></div>' +
+    '<div class="nh-right"><span class="nh-date" id="tr-next-date">' + esc(STRATEGY_DATE) + '</span>' +
+    '<button class="ghost cal-btn" id="cal-open" type="button">' + ICON + '日历</button></div></div>' +
     renderStrategyBody(S, C);
   if ($('cal-modal-body')) $('cal-modal-body').innerHTML = renderStrategyCalendar(C);
 }
@@ -1909,6 +1971,7 @@ function runBacktest(feedback) {
   var M = activeModel(), ST = activeStock(), best = $('tr-version').value,
       pred = (M.preds || {})[best] || '';
   REPLAY_NEXT_DATES = M.next_dates || [];
+  REPLAY_RET = M.ret || [];
   var CFG = (M.confidence || {}), LV = (CFG.levels_oos || {})[defn] || [];
   if (!tradeFreezeGuard(M, best)) return;
   var D = M.dates || [], R = M.ret || [], G = M.gap || [], N = D.length;
@@ -2017,8 +2080,8 @@ function runBacktest(feedback) {
     var h1 = d === 2 ? r >= 0 : (d === 0 ? r < 0 : r >= 0);  // 严格二值：判涨命中 R>=0、判跌命中 R<0
     rows.push([D[i], DIRS[d],
       '<span class="jbadge ' + (h1 ? 'pos' : 'neg') + '">' + (h1 ? '对' : '错') + '</span>',
-      trendPred(TROW, 8), trendJudge(TROW, 8, 2, i, 3),
-      trendPred(TROW, 10), trendJudge(TROW, 10, 3, i, 5),
+      trendPred(TROW, 8), trendJudge(TROW, 8, i, 3),
+      trendPred(TROW, 10), trendJudge(TROW, 10, i, 5),
       pct(g), pct(r), '把握 ' + conf + ' 档', act,
       (delta > 1e-9 && p0925 > 0) ? p0925.toFixed(2) + ' 元' : '—',
       (delta < -1e-9 && p0925 > 0) ? p0925.toFixed(2) + ' 元' : '—',
@@ -2128,7 +2191,11 @@ function boot() {
   $('cal-modal-body').addEventListener('change', function (e) {
     if (e.target && e.target.id === 'tr-strategy-date') setStrategyDate(e.target.value);
   });
-  $('tr-next').onclick = function (e) { if (e.target && e.target.id === 'cal-open') openCalendarModal(); };
+  $('tr-next').onclick = function (e) {
+    var t = e.target;
+    while (t && t !== this && (!t.getAttribute || t.getAttribute('id') !== 'cal-open')) t = t.parentNode;
+    if (t && t !== this) openCalendarModal();
+  };
   $('cal-close').onclick = closeCalendarModal;
   $('cal-modal').onclick = function (e) { if (e.target === this) closeCalendarModal(); };
   $('vault-update').onclick = updateVault;
@@ -2298,6 +2365,31 @@ function stdV2Panel(S, c) {
   } else {
     opts(ins, Object.keys(S['即时预测']), S['默认']['即时预测']);
   }
+  var m = S.meta;
+  el(c.meta).textContent = '训练池 ' + m['训练池'][0] + ' ~ ' + m['训练池'][1] + '（' + m['训练池计分日'] + ' 天）· 考核池 ' +
+    m['考核池'][0] + ' ~ ' + m['考核池'][1] + '（' + m['考核池计分日'] + ' 天）· 冻结 ' + m['freeze_sha'].slice(0, 12) +
+    ' · ' + m['判分'] + ' · ' + m['不看竞价'];
+  /* 交易台「胜率明细」：T+3 / T+5 同时列，不用下拉切换 */
+  if (c.dual) {
+    var ik2 = U ? U['即时'] : S['默认']['即时预测'];
+    var t3 = U ? U['趋势']['T+3'] : Object.keys(S['趋势预测']['T+3'])[0];
+    var t5 = U ? U['趋势']['T+5'] : Object.keys(S['趋势预测']['T+5'])[0];
+    table(c.insTbl, S['即时预测'][ik2], S['指标行']['即时预测'],
+      function (nm, pool) { return '即时预测|' + ik2 + '|' + pool + '|' + nm; });
+    table(c.trTbl, S['趋势预测']['T+3'][t3], S['指标行']['趋势预测'],
+      function (nm, pool) { return '趋势预测|T+3|' + t3 + '|' + pool + '|' + nm; });
+    table(c.trTbl5, S['趋势预测']['T+5'][t5], S['指标行']['趋势预测'],
+      function (nm, pool) { return '趋势预测|T+5|' + t5 + '|' + pool + '|' + nm; });
+    el(c.insName).textContent = '· ' + ik2;
+    el(c.trName).textContent = '· ' + t3;
+    el(c.trName5).textContent = '· ' + t5;
+    var cv2 = S['门禁'] || {};
+    el(c.cv).textContent = '训练池 5 折：即时 ' + ik2 + ' ' + ((cv2[ik2] || {}).stable || 0) + '/5，趋势 ' +
+      t3 + ' ' + ((cv2[t3] || {}).stable || 0) + '/5，' + t5 + ' ' + ((cv2[t5] || {}).stable || 0) + '/5';
+    if (c.period) el(c.period).textContent = '训练池 ' + m['训练池'][0] + ' ~ ' + m['训练池'][1] +
+      ' · 考核池 ' + m['考核池'][0] + ' ~ ' + m['考核池'][1];
+    return;
+  }
   var fillTrend = function () {
     var h = hs.value, ks = U ? [U['趋势'][h]] : Object.keys(S['趋势预测'][h]);
     var keep = trs.value;
@@ -2316,10 +2408,6 @@ function stdV2Panel(S, c) {
     var cv = S['门禁'] || {};
     el(c.cv).textContent = '训练池 5 折：即时 ' + ik + ' ' + ((cv[ik] || {}).stable || 0) + '/5，趋势 ' + tk + ' ' + ((cv[tk] || {}).stable || 0) + '/5';
   };
-  var m = S.meta;
-  el(c.meta).textContent = '训练池 ' + m['训练池'][0] + ' ~ ' + m['训练池'][1] + '（' + m['训练池计分日'] + ' 天）· 考核池 ' +
-    m['考核池'][0] + ' ~ ' + m['考核池'][1] + '（' + m['考核池计分日'] + ' 天）· 冻结 ' + m['freeze_sha'].slice(0, 12) +
-    ' · ' + m['判分'] + ' · ' + m['不看竞价'];
   ins.addEventListener('change', draw);
   hs.addEventListener('change', function () { fillTrend(); draw(); });
   trs.addEventListener('change', draw);
@@ -2337,7 +2425,8 @@ function renderStdV2() {
   stdV2Panel(S, { ins: 'trv2-ins-sel', h: 'trv2-h-sel', tr: 'trv2-tr-sel',
     insTbl: 'trv2-ins-tbl', trTbl: 'trv2-tr-tbl', meta: 'trv2-meta', cv: 'trv2-cv',
     hLabel: 'trv2-h-label', insName: 'trv2-ins-name', trName: 'trv2-tr-name',
-    insLab: 'trv2-ins-lab', trLab: 'trv2-tr-lab', unified: 'trv2-unified' });
+    insLab: 'trv2-ins-lab', trLab: 'trv2-tr-lab', unified: 'trv2-unified',
+    dual: true, trTbl5: 'trv2-tr-tbl5', trName5: 'trv2-tr-name5', period: 'trv2-period' });
 }
 /* 逐格下钻：胜率明细里任一数据点都能点开 constituent 逐日清单 */
 var STD_DET = { key: '', page: 0, size: 100 };
