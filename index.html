@@ -161,6 +161,9 @@ main{min-width:0}
 .next-card .nh span{font-size:11px;font-weight:400;color:var(--sub)}
 .next-card .nh-right{display:flex;align-items:center;gap:10px}
 .next-card .nh-date{font-size:12.5px;font-weight:600;color:var(--accent)}
+.next-card .nh-trend{font-size:11px;font-weight:500;color:var(--sub)}
+.ni-click{cursor:pointer}
+.ni-click:hover{border-color:var(--accent)}
 .cal-btn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;font-size:12px;line-height:1.2}
 .cal-btn svg{flex:none}
 .fee-split{font-size:10px;color:var(--sub);margin-top:3px;line-height:1.35}
@@ -1730,13 +1733,30 @@ function renderStrategyCalendar(C) {
 }
 /* 当日 09:25 前向策略：由 forward_strategy.py 在 09:25 信息集下算出，只搬结果不重算，
    也绝不加载该日收盘 / 收益。这样 09:25 拉到盘前竞价信息的当天就能直接出策略。*/
-/* 12 项指标统一渲染：x = [名称, 值, 高亮类, 小字分项] */
+/* 12 项指标统一渲染：x = [名称, 值, 高亮类, 点击后才展开的细节] */
 function nextItems(items) {
   return '<div class="next-grid">' + items.map(function (x) {
-    return '<div class="ni ' + (x[2] || '') + '"><div class="lb">' + esc(x[0]) + '</div>' +
-      '<div class="vl">' + esc(x[1]) + '</div>' +
-      (x[3] ? '<div class="fee-split">' + esc(x[3]) + '</div>' : '') + '</div>';
+    var det = x[3] ? ' class="ni ni-click ' + (x[2] || '') + '" data-detail="' +
+      esc(x[3]).replace(/"/g, '&quot;') + '"' : ' class="ni ' + (x[2] || '') + '"';
+    return '<div' + det + '><div class="lb">' + esc(x[0]) + '</div>' +
+      '<div class="vl">' + esc(x[1]) + '</div></div>';
   }).join('') + '</div>';
+}
+/* T+h 验证日 = 选中交易日之后的第 h-1 个交易日；只在交易日历里取，取不到按日历跳过周末推算，
+   纯日期显示，不读任何行情、不用结果、不参与计算。 */
+function addWeekdays(ds, n) {
+  var d = new Date(ds + 'T00:00:00'), k = 0;
+  while (k < n) {
+    d.setDate(d.getDate() + 1);
+    if (d.getDay() !== 0 && d.getDay() !== 6) k++;
+  }
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+}
+function trendDateText(sel, C) {
+  var days = C.days, k = days.indexOf(sel);
+  if (k < 0) return 'T+3 — · T+5 —';
+  var get = function (off) { return days[k + off] || addWeekdays(sel, off); };
+  return 'T+3 ' + get(2) + ' · T+5 ' + get(4);
 }
 function actionText(a) {
   if (a === '买入' || a === '买进') return '买进';
@@ -1836,7 +1856,8 @@ function renderStrategyCard(S) {
     '<circle cx="8" cy="9.8" r=".8" fill="currentColor" stroke="none"/>' +
     '<circle cx="10.5" cy="9.8" r=".8" fill="currentColor" stroke="none"/></svg>';
   $('tr-next').innerHTML = '<div class="nh">自选交易日策略' +
-    '<div class="nh-right"><span class="nh-date" id="tr-next-date">' + esc(STRATEGY_DATE) + '</span>' +
+    '<div class="nh-right"><span class="nh-trend" id="tr-next-trend">' + trendDateText(STRATEGY_DATE, C) + '</span>' +
+    '<span class="nh-date" id="tr-next-date">' + esc(STRATEGY_DATE) + '</span>' +
     '<button class="ghost cal-btn" id="cal-open" type="button">' + ICON + '日历</button></div></div>' +
     renderStrategyBody(S, C);
   if ($('cal-modal-body')) $('cal-modal-body').innerHTML = renderStrategyCalendar(C);
@@ -2195,6 +2216,19 @@ function boot() {
     if (e.target && e.target.id === 'tr-strategy-date') setStrategyDate(e.target.value);
   });
   $('tr-next').onclick = function (e) {
+    var n = e.target;
+    while (n && n !== this && (!n.getAttribute || !n.getAttribute('data-detail'))) n = n.parentNode;
+    if (n && n !== this) {
+      var old = n.querySelector('.fee-split');
+      if (old) n.removeChild(old);
+      else {
+        var sp = document.createElement('div');
+        sp.className = 'fee-split';
+        sp.textContent = n.getAttribute('data-detail');
+        n.appendChild(sp);
+      }
+      return;
+    }
     var t = e.target;
     while (t && t !== this && (!t.getAttribute || t.getAttribute('id') !== 'cal-open')) t = t.parentNode;
     if (t && t !== this) openCalendarModal();
