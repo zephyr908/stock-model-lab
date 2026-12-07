@@ -410,15 +410,6 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
             <input type="number" id="tr-capital" value="100000" min="1000" step="10000"><span class="unit">元</span></div></div>
         </div></div>
       </div>
-      <div class="ctrl-groups" style="grid-template-columns:1fr;margin-top:10px">
-        <div class="cg vault-cg"><div class="h" data-tip-base="所选股票的数据截止日">历史数据仓 <span class="tip-only">所选股票的数据截止日</span></div><div class="body">
-          <div class="pr"><div class="l" data-tip="真实文件登记">数据收集到<small class="tip-only" id="vault-sub">真实文件登记</small></div><div class="c">
-            <span class="vault-asof" id="vault-asof">—</span></div></div>
-          <div class="vault-sets" id="vault-sets"></div>
-          <div class="note" id="vault-online" style="margin:8px 0 0"></div>
-          <div class="note tip-only" id="vault-note" style="margin:8px 0 0">A股 T+1：当日买入份额次日才可卖</div>
-        </div></div>
-      </div>
       <div class="ctrl-groups" style="grid-template-columns:1fr">
         <div class="cg"><div class="h" data-tip-base="仓位上限与风控">交易参数控件 <span class="tip-only">仓位上限与风控</span></div><div class="body">
           <div class="pr"><div class="l" data-tip="在把握度仓位上再乘的系数">仓位上限<small class="tip-only">在把握度仓位上再乘的系数</small></div><div class="c">
@@ -534,13 +525,16 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
 <div class="modal" id="vault-scope-modal" hidden>
   <div class="modal-box" style="width:min(760px,96vw)">
     <div class="modal-h">
-      <b>数据收集范围 <span class="note" id="vault-scope-title"></span></b>
+      <b data-tip="">数据收集范围 <span class="note" id="vault-scope-title"></span></b>
       <button class="ghost" id="vault-scope-close" type="button">关闭 ✕</button>
     </div>
-    <div style="padding:12px 16px 4px">
+    <div style="padding:12px 16px 16px">
       <div class="note" id="vault-scope-summary"></div>
-      <div class="vault-sets" id="vault-scope-sets" style="max-height:56vh"></div>
-      <div class="note tip-only" id="vault-scope-note"></div>
+      <div class="pr"><div class="l" data-tip="真实文件登记">数据收集到<small class="tip-only" id="vault-sub">真实文件登记</small></div><div class="c">
+        <span class="vault-asof" id="vault-asof">—</span></div></div>
+      <div class="vault-sets" id="vault-sets" style="max-height:56vh"></div>
+      <div class="note" id="vault-online" style="margin:8px 0 0"></div>
+      <div class="note tip-only" id="vault-note" style="margin:8px 0 0">A股 T+1：当日买入份额次日才可卖</div>
     </div>
   </div>
 </div>
@@ -1443,13 +1437,13 @@ function renderVault() {
   }
   renderVaultScope();
 }
-/* 「数据收集范围」弹窗：与历史数据仓共用同一份真实补齐数据，不另造口径。*/
+/* 「数据收集范围」弹窗：原左列历史数据仓区域已删，真实补齐数据只在这个弹窗里展示。*/
 function renderVaultScope() {
   if (!$('vault-scope-modal')) return;
   $('vault-scope-title').textContent = '· 数据收集到 ' + vaultAsOf();
-  $('vault-scope-summary').textContent = $('vault-online').textContent;
-  $('vault-scope-sets').innerHTML = $('vault-sets').innerHTML;
-  $('vault-scope-note').textContent = $('vault-note').textContent;
+  $('vault-scope-summary').textContent = '主标的 ' +
+    (((window.LAB_ONLINE_VAULT || {}).codes || []).join('、') || ($('tr-ticket') ? $('tr-ticket').value : '')) +
+    ' · 下方逐个维度列出真实补齐日期与行数，板块与全局源一并列出';
 }
 window.addEventListener('load', function () { if (window.LAB_ONLINE_VAULT) renderVault(); });
 function updateVault() {
@@ -1491,6 +1485,7 @@ function updateVault() {
       setTimeout(function () { $('vault-update').textContent = '更新数据'; }, 1800);
     }).catch(function () {
       $('vault-update').textContent = '更新数据';
+      $('vault-last-check').textContent = '检查于 ' + now + ' · 线上存档回查失败';
       $('vault-note').textContent = note + '；线上存档回查失败（网络或权限），数据收集到 ' + before +
         '；可刷新页面后重试';
     });
@@ -2193,7 +2188,7 @@ var TIP_MAP = [
   { host: '#sp-card h2', src: ['#sp-scope', '#lab-sp-warn', '#sp-recheck-note', '#sp-verdict'] },
   { host: '#ver-modal .modal-h b', src: ['#vn2-hint'] },
   { host: '#tr-res-card h2', src: ['#tr-desc'] },
-  { host: '.vault-cg .h', src: ['#vault-note'] },
+  { host: '#vault-scope-modal .modal-h b', src: ['#vault-note'] },
   { host: '.period-cg .h', src: ['#tr-period-note'] },
   { host: '#tr-next .nh', src: ['#tr-next .nn'] }
 ];
