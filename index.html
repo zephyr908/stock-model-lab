@@ -441,6 +441,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
       <div class="card" id="tr-res-card">
         <h2>收益明细 <span class="badge" id="tr-badge"></span></h2>
         <div class="desc tip-only" id="tr-desc"></div>
+        <div class="note" id="tr-gain-model-note">模型口径：这一板块用的是 ST加加单票专项模型 V50（历史冻结版，1% 容错判分、用 T+1 09:25 盘前竞价，12 个冻结版本里当前选 cmb|ABD），是旧口径的历史回测；上线版交易策略 u_cons 不动。它和【胜率明细】不是同一套模型。</div>
         <div class="grid-stats" id="tr-stats"></div>
         <div class="next-card" id="tr-next"></div>
         <div id="tr-compare-wrap"><div style="font-weight:600;font-size:12.5px;margin:14px 0 7px" data-tip="同一时段、同一初始资金、同一费用设置下，日内定稿与多日波段两种模式并排；收益统一按收盘口径。波段只用 T 日收盘与 T+1 09:25 可得信息决定是否入场，入场后按区间上下沿挂限价，到期收盘卖出">两种模式对比 · 日内定稿 vs 多日波段</div>
@@ -531,6 +532,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
         <label class="ck">趋势模型 <select id="trv2-tr-sel" style="width:140px"></select></label>
         <span class="note" id="trv2-cv" style="margin:0"></span>
       </div>
+      <div class="note" id="trv2-model-note">模型口径：这一板块用的是 2026-12-07 新口径 v2 的联合轮候选（冻结 b4ca679146bb），一律不看盘前竞价，每 30 天动态重学。两个下拉不是「两个模型」，而是两类预测：即时预测 T+1（3 个候选 ins_all / ins_mom / ins_state）与趋势预测 T+3、T+5（4 个候选 tr3_all / tr3_mom / tr5_all / tr5_mom）。默认按训练池 5 折门禁选 ins_all（4/5）与 tr3_all（5/5），不拿考核池成绩挑模型。</div>
       <div class="note" id="trv2-meta"></div>
       <div style="font-weight:600;font-size:12.5px;margin:14px 0 7px">即时预测 T+1 <span class="note" id="trv2-ins-name"></span></div>
       <div class="scroll"><table id="trv2-ins-tbl"></table></div>
@@ -1417,6 +1419,15 @@ function vaultStock() {
   var code = $('tr-ticket') && $('tr-ticket').value;
   return ss[code] || null;
 }
+/* 「数据收集到」必须跟着真实线上补齐走，不能再读 12-05 冻结的旧总账。
+   优先级：线上快照该股票各维度最新日 / 分钟仓最新日，都没有才退回旧总账 as_of。*/
+function vaultAsOf() {
+  var OV = window.LAB_ONLINE_VAULT, code = $('tr-ticket') ? $('tr-ticket').value : '';
+  var oc = OV && OV.per_code && OV.per_code[code], st = vaultStock();
+  var s = (oc && oc.last) || (st && st.as_of) || '';
+  if (OV && OV.minute && OV.minute.last && OV.minute.last > s) s = OV.minute.last;
+  return s || '—';
+}
 function renderVault() {
   var v = TRADE.data_vault || {}, st = vaultStock();
   if (!st) {
@@ -1426,8 +1437,12 @@ function renderVault() {
     $('vault-note').textContent = '没有真实历史数据，不做占位展示';
     return;
   }
-  $('vault-asof').textContent = st.as_of || '—';
-  $('vault-sub').textContent = (v.files || 0) + ' 个真实文件 · ' + (v.dated_rows || 0) + ' 条带日期记录';
+  $('vault-asof').textContent = vaultAsOf();
+  var OV0 = window.LAB_ONLINE_VAULT, oc0 = OV0 && OV0.per_code && OV0.per_code[$('tr-ticket').value];
+  $('vault-sub').textContent = oc0
+    ? '线上实存 ' + oc0.rows + ' 行 / ' + oc0.dims + ' 维 · 最近补齐 ' +
+      String(OV0.at).slice(0, 16).replace('T', ' ') + '（旧登记 ' + (v.files || 0) + ' 个真实文件）'
+    : (v.files || 0) + ' 个真实文件 · ' + (v.dated_rows || 0) + ' 条带日期记录';
   var sets = (st.datasets || []).map(function (x) {
     return '<div class="vs"><span>' + esc(x.name) + '</span><b>' +
       esc(x.last || (x.rows === null ? '二进制' : '—')) +
@@ -1459,8 +1474,9 @@ function renderVault() {
     (COV ? COV.trading_days : 0) + ' 个交易日（' +
     (COV ? esc(COV.first || '—') + '→' + esc(COV.last || '—') : '—') +
     '，每次更新 append-only 去重追加）· 当日逐笔 / 09:15–09:25 竞价明细 / 五档盘口快照可拿但无历史，' +
-    '盘口队列与委托回报不可得 · 最近检查 ' +
-    (v.last_checked ? String(v.last_checked).slice(0, 16).replace('T', ' ') : '—');
+    '盘口队列与委托回报不可得 · 最近线上补齐 ' +
+    (window.LAB_ONLINE_VAULT ? String(window.LAB_ONLINE_VAULT.at).slice(0, 16).replace('T', ' ')
+      : (v.last_checked ? String(v.last_checked).slice(0, 16).replace('T', ' ') : '—'));
   $('vault-sets').setAttribute('data-minute-days', COV ? COV.trading_days : 0);
   $('vault-note').setAttribute('data-minute-vault', COV ? '1' : '0');
   $('vault-sets').setAttribute('data-full-vault', FV && FV.per_code && FV.per_code[code] ? '1' : '0');
@@ -1507,29 +1523,32 @@ function updateVault() {
   var st = vaultStock(), v = TRADE.data_vault || {}, FV = TRADE.full_vault || {};
   var codes = Object.keys(v.stocks || {});
   if (!st || !codes.length) return;
+  var before = vaultAsOf();
   var key = 'wb_vault_requests', arr = [];
   try { arr = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { arr = []; }
   arr.push({ at: new Date().toISOString(), scope: 'all', codes: codes,
-             sources: FV.sources || [], as_of: st.as_of });
+             sources: FV.sources || [], as_of: before });
   try { localStorage.setItem(key, JSON.stringify(arr.slice(-50))); } catch (e) { /* 隐私模式忽略 */ }
-  var C = calInfo(), next = '';
-  for (var i = 0; i < C.days.length; i++) {
-    if (C.days[i] > (st.as_of || '') && C.days[i] <= C.max) { next = C.days[i]; break; }
-  }
-  var note = '✓ 已登记更新请求（全量补齐，第 ' + arr.length + ' 次）：' + codes.length +
-    ' 只已添加股票 × ' + (FV.sources || []).length + ' 个数据源全部补到最新（' +
-    (st.label || st.code) + ' 截止 ' + st.as_of + '，待补 ' + (next || '无（已到最新交易日）') +
+  var note = '✓ 已登记更新请求（全量补齐，第 ' + arr.length + ' 次）：主标的 ' + codes.join('、') +
+    ' × ' + (FV.sources || []).length + ' 个数据源补到最新（当前数据收集到 ' + before +
     '）；由 ' + (FV.update_command || '本地更新任务') + ' 执行，每天 09:25 自动拉一次';
   $('vault-note').textContent = note;
-  fetch('vault-manifest.json' + (location.search || ''), { cache: 'no-store' })
+  /* 点「更新数据」要真的回查线上最新存档并刷新整张卡，不能只登记一句请求。
+     坑 GI：旧版读的是 12-05 冻结的 vault-manifest.json（as_of 永远 12-04），所以点了没变化。*/
+  var q = location.search || '';
+  fetch('full-vault.json' + q + (q ? '&' : '?') + '_=' + Date.now(), { cache: 'no-store' })
     .then(function (r) { return r.json(); }).then(function (m) {
-      var sa = ((m.stocks || {})[st.code] || {}).as_of;
-      if (sa && sa > st.as_of) {
-        $('vault-note').textContent = '✓ 数据仓已补齐到 ' + sa + '，刷新页面生效；新增交易日需重新冻结预测';
-      } else if ($('vault-note').textContent === note) {
-        $('vault-note').textContent = note + '；线上总账 ' + (sa || st.as_of) + '，当前无可补交易日';
-      }
-    }).catch(function () { /* 单文件离线版无总账文件，保留请求登记文案 */ });
+      if (!m || !m.at || !m.per_code) return;
+      window.LAB_ONLINE_VAULT = m;
+      renderVault();
+      var after = vaultAsOf();
+      $('vault-note').textContent = note + (after > before
+        ? '；线上数据仓已补齐到 ' + after + '（原 ' + before + '），本页已刷新；新增交易日需重新冻结预测'
+        : '；线上数据仓已是最新 ' + after + '，本次没有新增交易日（最近补齐 ' +
+          String(m.at).slice(0, 16).replace('T', ' ') + '）');
+    }).catch(function () {
+      $('vault-note').textContent = note + '；单文件离线版无线上存档，数据收集到 ' + before;
+    });
 }
 function initTradeTab() {
   renderTradeSelectors('init');
@@ -1904,7 +1923,7 @@ function runBacktest(feedback) {
     cum0 *= 1 + (R[k] === null ? 0 : R[k]);
   }
   var equity = cap, peak = cap, maxdd = 0, exposure = 0, turns = 0, flat = 0, bh = cap;
-  var curve = [cap], bhCurve = [cap], rows = [], exSum = 0;
+  var curve = [cap], bhCurve = [cap], rows = [], exSum = 0, assetDays = [];
   var lastAssetClose = cap;
   var exBefore = [], eqBefore = [];
   // A股 T+1：当日买入份额当日锁定，下一交易日才解锁可卖
@@ -1989,6 +2008,7 @@ function runBacktest(feedback) {
       ' 元；结果卡收益为 09:25 净值口径，末日两者差当日日内浮动">' +
       (pnl > 0.5 ? '+' : pnl < -0.5 ? '−' : '') + Math.abs(pnl).toFixed(0) + '</span>';
     lastAssetClose = assetClose;
+    assetDays.push({ date: D[i], v: assetClose });
     rows.push([D[i], DIRS[d], pct(g), pct(r), '把握 ' + conf + ' 档', act,
       (delta > 1e-9 && p0925 > 0) ? p0925.toFixed(2) + ' 元' : '—',
       (delta < -1e-9 && p0925 > 0) ? p0925.toFixed(2) + ' 元' : '—',
@@ -2002,29 +2022,25 @@ function runBacktest(feedback) {
   var n = Math.max(1, P.n), total = equity / cap - 1;
   var annual = Math.pow(Math.max(1e-6, equity / cap), 252 / n) - 1;
   var bhTotal = bh / cap - 1, avgEx = exSum / Math.max(1, curve.length - 1);
-  /* 单日盈亏：curve[0] 是初始资金，curve[j] 对应 D[from+j-1]，含费用与 T+1 守卫后的 09:25 净值 */
-  var dayPnl = [];
-  for (var q = 1; q < curve.length; q++) {
-    var prev = curve[q - 1];
-    if (!isFinite(prev) || prev <= 0) continue;
-    dayPnl.push({ date: D[from + q - 1] || '—', chg: curve[q] - prev, ret: curve[q] / prev - 1 });
-  }
-  var worst = null, bestDay = null;
-  dayPnl.forEach(function (x) {
-    if (!worst || x.chg < worst.chg) worst = x;
-    if (!bestDay || x.chg > bestDay.chg) bestDay = x;
+  /* 最大亏损 / 最大盈利 = 收盘总资产最低 / 最高的那一天，相对初始资金亏了 / 赚了多少百分比。
+     口径与逐日成交明细的「当前总资产」一致：现金 + 股票市值（09:25 净值之外另算收盘口径）。*/
+  var low = null, high = null;
+  assetDays.forEach(function (x) {
+    if (!low || x.v < low.v) low = x;
+    if (!high || x.v > high.v) high = x;
   });
   var money = function (v) { return (v >= 0 ? '+' : '−') + Math.abs(v / 10000).toFixed(2) + '万'; };
+  var wan = function (v) { return (v / 10000).toFixed(2) + '万'; };
   var stats = [
     ['期末资金', (equity / 10000).toFixed(2) + '万',
       '09:25 净值口径 · 当日收盘 ' + (lastAssetClose / 10000).toFixed(2) + '万', 'hi'],
     ['期末总收益', pct(total),
       '收盘口径 ' + pct(lastAssetClose / cap - 1) + ' · 买入持有 ' + pct(bhTotal) + ' · ' + n + ' 个交易日', 'hi'],
     ['平均仓位', pct(avgEx), '空仓 ' + flat + ' 天 / 调仓 ' + turns + ' 次', ''],
-    ['最大亏损', worst ? pct(worst.ret) : '—',
-      worst ? worst.date + ' · 当日 ' + money(worst.chg) : '无交易日', 'big'],
-    ['最大盈利', bestDay ? pct(bestDay.ret) : '—',
-      bestDay ? bestDay.date + ' · 当日 ' + money(bestDay.chg) : '无交易日', 'big']
+    ['最大亏损', low ? pct(low.v / cap - 1) : '—',
+      low ? low.date + ' · 总资产 ' + wan(low.v) + '（' + money(low.v - cap) + '）' : '无交易日', 'big'],
+    ['最大盈利', high ? pct(high.v / cap - 1) : '—',
+      high ? high.date + ' · 总资产 ' + wan(high.v) + '（' + money(high.v - cap) + '）' : '无交易日', 'big']
   ];
   $('tr-stats').innerHTML = stats.map(function (x) {
     return '<div class="st ' + x[3] + '"><div class="lb">' + esc(x[0]) + '</div><div class="vl">' +
