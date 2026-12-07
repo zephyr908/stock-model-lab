@@ -151,7 +151,7 @@ function winRate(st, dir, from, to, h) {
 /* 统一时钟引擎：与 index.html runBacktest 的守卫 / 费用 / 09:25 净值口径逐条一致，
    只是目标仓位直接取所选交易策略模型的冻结仓位串，不再走把握度 / 仓位上限分支。*/
 function replay(st, target, from, to, cap) {
-  var fee = Q.fee, tax = Q.tax, slip = Q.slip, LU = Q.limit_up_open, LD = Q.limit_down_open;
+  var fee = Q.fee, tax = Q.tax, slip = Q.slip, LU = st.lu, LD = st.ld;
   var equity = cap, exposure = 0, freeEx = 0, exSum = 0, n = 0, cum = 1;
   var px = [], i;
   for (i = 0; i < Q.dates.length; i++) {

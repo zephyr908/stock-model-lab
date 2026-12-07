@@ -217,6 +217,13 @@ main{min-width:0}
 .vault-sets .vs:last-child{border-bottom:0}
 .vault-sets .vs b{color:var(--sub);font-weight:600;white-space:nowrap}
 #vault-update{padding:7px 14px;font-size:12.5px;white-space:nowrap}
+.vault-fresh{display:flex;flex-direction:column;gap:3px;border-radius:8px;padding:10px 12px;margin-bottom:10px}
+.vault-fresh[data-state="ok"]{background:#eaf7ee;border:1px solid #b7e0c3;color:#196c38}
+.vault-fresh[data-state="stale"]{background:#fdecec;border:1px solid #f3b6b6;color:#a52020}
+.vault-fresh b{font-size:15px;font-weight:700}
+.vault-fresh span{font-size:11.5px;opacity:.92}
+.vault-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.vault-actions button[disabled]{opacity:.5;cursor:default}
 .side-dock{position:fixed;right:0;top:176px;z-index:45;display:flex;align-items:flex-start}
 .dock-tab{width:34px;min-height:74px;display:flex;justify-content:center;align-items:center;
   background:var(--accent);color:#fff;border-radius:8px 0 0 8px;cursor:pointer;box-shadow:var(--shadow)}
@@ -453,12 +460,17 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
       <button class="ghost" id="vault-scope-close" type="button">关闭 ✕</button>
     </div>
     <div style="padding:12px 16px 16px">
+      <div class="vault-fresh" id="vault-fresh" data-state="ok"><b id="vault-fresh-main"></b><span id="vault-fresh-sub"></span></div>
       <div class="note" id="vault-scope-summary"></div>
       <div class="pr"><div class="l" data-tip="真实文件登记">数据收集到<small class="tip-only" id="vault-sub">真实文件登记</small></div><div class="c">
         <span class="vault-asof" id="vault-asof">—</span></div></div>
       <div class="vault-sets" id="vault-sets" style="max-height:56vh"></div>
       <div class="note" id="vault-online" style="margin:8px 0 0"></div>
       <div class="note tip-only" id="vault-note" style="margin:8px 0 0">A股 T+1：当日买入份额次日才可卖</div>
+      <div class="vault-actions">
+        <button class="primary" id="vault-force-update" type="button">更新数据</button>
+        <button class="primary" id="vault-confirm" type="button">确认</button>
+      </div>
     </div>
   </div>
 </div>
@@ -478,6 +490,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8
 <script>document.write('<script src="special-data.js' + (location.search || '') + '"><\/script>');</script>
 <script>document.write('<script src="trade-data.js' + (location.search || '') + '"><\/script>');</script>
 <script>document.write('<script src="stock-catalog.js' + (location.search || '') + '"><\/script>');</script>
+<script>document.write('<script src="lab-query-data.js' + (location.search || '') + '"><\/script>');</script>
 <script>document.write('<script src="std-metrics-v2.js' + (location.search || '') + '"><\/script>');</script>
 <script>document.write('<script src="online-vault.js' + (location.search || '') + '"><\/script>');</script>
 <script>document.write('<script src="std-metrics-v2-detail.js' + (location.search || '') + '"><\/script>');</script>
@@ -1130,13 +1143,54 @@ function tradeStocks() {
   return { '002650': { code: '002650', name: 'ST加加', label: '002650 ST加加',
                        models: { legacy: m } } };
 }
+/* 当前生效的股票 = 已点「确认」的那只；下拉里选了但没确认的只是 PENDING_TICKET，
+   判断层 / 模拟收益 / 胜率明细一律只认 ACTIVE_TICKET，避免弹窗还没过就悄悄切数据。*/
+var ACTIVE_TICKET = null, PENDING_TICKET = null;
+function activeCode() {
+  return ACTIVE_TICKET || (TRADE.default || {}).ticket || '002650';
+}
+function queryData() { return window.LAB_STOCK_QUERY || null; }
+function queryStock(code) {
+  var Q = queryData();
+  if (!Q || !Q.stocks) return null;
+  for (var i = 0; i < Q.stocks.length; i++) if (Q.stocks[i].code === code) return Q.stocks[i];
+  return null;
+}
+var MODEL_CACHE = {};
+/* 非主标的的同构模型：行情 / 成交价 / 涨跌停标记 / 把握度档位全部取自该股票自己的真实日线，
+   判断方向与策略仓位串仍是全仓共用的冻结串（与查询页同一口径）；不改写任何冻结产物。*/
+function modelFor(code) {
+  if (MODEL_CACHE[code]) return MODEL_CACHE[code];
+  var S = tradeStocks(), main = S['002650'];
+  var base = main && (main.models || {}).unified_v2, q = queryStock(code), Q = queryData();
+  if (!base || !q || !Q) return null;
+  if (code === '002650') return base;
+  var M = Object.assign({}, base);
+  M.ret = q.r.slice(); M.gap = q.g.slice(); M.price_0925 = q.p.slice();
+  M.limit_up_open = q.lu; M.limit_down_open = q.ld;
+  var LV = [], pr = Q.prob || [];
+  for (var i = 0; i < Q.dates.length; i++) {
+    var p = pr[i], dev = (p === null || p === undefined || !isFinite(p)) ? 0 : Math.abs(p - 0.5);
+    LV.push(dev >= 0.4 ? 4 : dev >= 0.3 ? 3 : dev >= 0.2 ? 2 : dev >= 0.1 ? 1 : 0);
+  }
+  M.confidence = { levels_oos: { peer_agree: LV } };
+  MODEL_CACHE[code] = M;
+  return M;
+}
 function activeStock() {
-  var S = tradeStocks(), k = Object.keys(S);
-  return S[$('tr-ticket') && $('tr-ticket').value] || S[k[0]] || {};
+  var code = activeCode(), S = tradeStocks();
+  if (S[code]) return S[code];
+  var x = catalogStock(code);
+  return { code: code, name: x ? x.name : code, label: x ? x.label : code,
+           models: { unified_v2: modelFor(code) } };
 }
 function activeModel() {
-  var st = activeStock(), ms = st.models || {}, k = Object.keys(ms);
-  return ms[$('tr-model') && $('tr-model').value] || ms[k[0]] || {};
+  var code = activeCode(), S = tradeStocks();
+  if (S[code]) {
+    var ms = S[code].models || {}, k = Object.keys(ms);
+    return ms[$('tr-model') && $('tr-model').value] || ms[k[0]] || {};
+  }
+  return modelFor(code) || {};
 }
 /* 快捷预设与时段下拉已删除（用户 2026-12-07 15:08）；时段只由起止日期 / 双滑块决定，
    内部状态 TRADE_RANGE 只为复用原有「全部 / 自定义」判分标签，不再有下拉控件。*/
@@ -1257,10 +1311,8 @@ function renderTradeSelectors(mode) {
     $('tr-ticket').value = def.ticket || codes[0];
   }
   renderTicketOptions();
-  var tk = $('tr-ticket').value;
-  // 判断层只认有冻结模型的股票；目录里其余股票只切数据仓展示，不造回测
-  var bt = codes.indexOf(tk) >= 0 ? tk : codes[0];
-  var st = S[bt], ms = st.models || {}, mids = Object.keys(ms);
+  // 判断层跟已确认的股票走；目录里其余股票用同一套冻结判断/策略串现场回放自己的真实日线
+  var st = activeStock(), ms = st.models || {}, mids = Object.keys(ms);
   var mid = mode === 'init' ? (def.model || mids[0]) :
             mode === 'ticket' ? ((def.model && ms[def.model] && def.model) || mids[0]) : $('tr-model').value;
   if (mids.indexOf(mid) < 0) mid = mids[0];
@@ -1292,9 +1344,10 @@ function renderTradeSelectors(mode) {
 /* 历史数据仓：按所选股票展示真实数据收集截止日、各数据集与全跨度仓覆盖范围；
    标题处的更新按钮登记「所有股票×所有源」全量补齐请求并回查线上总账，
    真实补数据由本地 update_all_data.py 与每天 09:25 定时任务执行。*/
+function vaultCode() { return PENDING_TICKET || activeCode(); }
 function vaultStock() {
   var v = TRADE.data_vault || {}, ss = v.stocks || {};
-  var code = $('tr-ticket') && $('tr-ticket').value;
+  var code = vaultCode();
   if (ss[code]) return ss[code];
   var x = catalogStock(code);
   if (!x) return null;
@@ -1307,7 +1360,7 @@ function vaultStock() {
    优先级：线上快照该股票各维度最新日 / 分钟仓最新日（分钟仓只属于主标的），
    都没有才退回旧总账 as_of 或目录里该股票的真实最新日。*/
 function vaultAsOf() {
-  var OV = window.LAB_ONLINE_VAULT, code = $('tr-ticket') ? $('tr-ticket').value : '';
+  var OV = window.LAB_ONLINE_VAULT, code = vaultCode();
   var oc = OV && OV.per_code && OV.per_code[code], st = vaultStock();
   var CAT = catalogStock(code);
   var s = (oc && oc.last) || (st && st.as_of) || '';
@@ -1324,7 +1377,7 @@ function renderVault() {
     return;
   }
   $('vault-asof').textContent = vaultAsOf();
-  var code = $('tr-ticket').value, CAT = catalogStock(code);
+  var code = vaultCode(), CAT = catalogStock(code);
   var OV0 = window.LAB_ONLINE_VAULT, oc0 = OV0 && OV0.per_code && OV0.per_code[code];
   $('vault-sub').textContent = oc0
     ? '线上实存 ' + oc0.rows + ' 行 / ' + oc0.dims + ' 维 · 最近补齐 ' +
@@ -1421,13 +1474,56 @@ function renderVault() {
   if (oc) $('vault-sets').removeAttribute('data-catalog-stock');
   renderVaultScope();
 }
-/* 「数据收集范围」弹窗：原左列历史数据仓区域已删，真实补齐数据只在这个弹窗里展示。*/
+/* 「数据收集范围」弹窗：原左列历史数据仓区域已删，真实补齐数据只在这个弹窗里展示。
+   换股票时弹窗按待确认股票显示；显眼状态条告知这只票的数据有没有更新到最新。*/
+function freshInfo(code) {
+  var C = stockCatalog(), Q = queryData(), x = catalogStock(code), q = queryStock(code);
+  var latest = (C && C.latest) || (Q && Q.latest) || '';
+  var cur = (x && x.daily_last) || (q && q.last) || '';
+  var ok = !!latest && cur >= latest && (!q || !q.last || q.last >= latest);
+  return { latest: latest, cur: cur, ok: ok };
+}
 function renderVaultScope() {
   if (!$('vault-scope-modal')) return;
-  $('vault-scope-title').textContent = '· 数据收集到 ' + vaultAsOf();
-  $('vault-scope-summary').textContent = '主标的 ' +
-    (((window.LAB_ONLINE_VAULT || {}).codes || []).join('、') || ($('tr-ticket') ? $('tr-ticket').value : '')) +
-    ' · 下方逐个维度列出真实补齐日期与行数，板块与全局源一并列出';
+  var code = vaultCode(), x = catalogStock(code), F = freshInfo(code);
+  $('vault-scope-title').textContent = '· ' + (x ? x.label : code) + ' · 数据收集到 ' + vaultAsOf();
+  $('vault-scope-summary').textContent = (x ? x.label : code) + ' · ' +
+    (x ? (x.sub || '') + ' · ' + x.dims + ' 个真实维度 / ' + x.rows + ' 行' : '') +
+    ' · 下方逐个维度列出真实补齐日期与行数';
+  var bar = $('vault-fresh');
+  bar.setAttribute('data-state', F.ok ? 'ok' : 'stale');
+  bar.setAttribute('data-code', code);
+  $('vault-fresh-main').textContent = F.ok ? '✓ 数据已更新到最新 · ' + F.latest
+    : '✗ 数据尚未更新到最新 · 当前 ' + (F.cur || '—') + '，最新 ' + F.latest;
+  $('vault-fresh-sub').textContent = F.ok ? '点「确认」进入该股票的模拟收益与胜率明细'
+    : '必须点「更新数据」把数据补齐后才能查看该股票';
+  $('vault-confirm').hidden = !F.ok;
+  $('vault-force-update').hidden = F.ok;
+}
+function openVaultScope(pending) {
+  if (pending !== undefined) PENDING_TICKET = pending;
+  renderVault();
+  $('vault-scope-modal').hidden = false;
+}
+function closeVaultScope() {
+  $('vault-scope-modal').hidden = true;
+  if (PENDING_TICKET) {
+    PENDING_TICKET = null;
+    $('tr-ticket').value = activeCode();
+    renderTicketOptions();
+    renderVault();
+  }
+}
+function clearModelCache() { MODEL_CACHE = {}; STD_CACHE = {}; TREND_MAP = null; }
+function confirmTicket() {
+  var code = PENDING_TICKET || vaultCode();
+  if (!freshInfo(code).ok || !modelFor(code)) return;
+  ACTIVE_TICKET = code; PENDING_TICKET = null;
+  $('vault-scope-modal').hidden = true;
+  clearModelCache();
+  renderTradeSelectors('ticket');
+  renderStdV2(true);
+  runBacktest(true);
 }
 var VAULT_CHECK_KEY = 'wb_vault_last_check';
 function setVaultCheck(s) {
@@ -1441,49 +1537,74 @@ window.addEventListener('load', function () {
     if (s) $('vault-last-check').textContent = s;
   } catch (e) { /* 隐私模式忽略 */ }
 });
-function updateVault() {
-  var st = vaultStock(), v = TRADE.data_vault || {}, FV = TRADE.full_vault || {};
-  var OVl = window.LAB_ONLINE_VAULT;
-  // 清单按线上真实口径（只 002650），不能再拿旧总账的三票 stocks 当"已添加股票"
-  var codes = (OVl && OVl.codes && OVl.codes.length) ? OVl.codes.slice() : Object.keys(v.stocks || {});
-  if (!st || !codes.length) return;
-  var before = vaultAsOf();
+/* 点「更新数据」要真的回查线上最新目录 / 行情 / 存档，不能只登记一句请求。
+   坑 GI：旧版读的是 12-05 冻结的 vault-manifest.json（as_of 永远 12-04），所以点了没变化。
+   数据补齐由本机每天 09:25 的链路执行并发布；本页轮询到该股票到最新才解锁「确认」。*/
+var UPDATE_BUSY = false, UPDATE_MAX = 12;
+function loadScript(name, cb) {
+  var q = location.search || '';
+  var s = document.createElement('script');
+  s.src = name + q + (q ? '&' : '?') + '_=' + Date.now();
+  var fin = function (ok) { if (s.parentNode) s.parentNode.removeChild(s); cb(ok); };
+  s.onload = function () { fin(true); };
+  s.onerror = function () { fin(false); };
+  document.head.appendChild(s);
+}
+function updateVault(code) {
+  code = code || vaultCode();
+  if (UPDATE_BUSY) return;
+  var v = TRADE.data_vault || {}, FV = TRADE.full_vault || {};
+  var before = freshInfo(code);
   var key = 'wb_vault_requests', arr = [];
   try { arr = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { arr = []; }
-  arr.push({ at: new Date().toISOString(), scope: 'all', codes: codes,
-             sources: FV.sources || [], as_of: before });
+  arr.push({ at: new Date().toISOString(), scope: 'stock', code: code,
+             latest: before.latest, as_of: before.cur, sources: FV.sources || [] });
   try { localStorage.setItem(key, JSON.stringify(arr.slice(-50))); } catch (e) { /* 隐私模式忽略 */ }
   var now = new Date().toLocaleTimeString('zh-CN', { hour12: false });
-  var note = '✓ 已登记更新请求（全量补齐，第 ' + arr.length + ' 次，检查时间 ' + now + '）：主标的 ' +
-    codes.join('、') + ' × ' + (FV.sources || []).length +
-    ' 个数据源补到最新（当前数据收集到 ' + before +
-    '）；由 ' + (FV.update_command || '本地更新任务') + ' 执行，每天 09:25 自动拉一次';
-  /* 同步反馈：不管线上回查成功与否，按钮、检查时间、说明立刻变，不能让人觉得点了没反应 */
+  var note = '✓ 已登记更新请求（第 ' + arr.length + ' 次，检查时间 ' + now + '）：' + code +
+    ' 补到 ' + before.latest + '（当前 ' + (before.cur || '—') + '）';
+  UPDATE_BUSY = true;
   $('vault-update').textContent = '✓ 正在检查';
+  $('vault-force-update').disabled = true;
   setVaultCheck('检查于 ' + now);
   $('vault-note').textContent = note;
-  /* 点「更新数据」要真的回查线上最新存档并刷新整张卡，不能只登记一句请求。
-     坑 GI：旧版读的是 12-05 冻结的 vault-manifest.json（as_of 永远 12-04），所以点了没变化。*/
-  var q = location.search || '';
-  fetch('full-vault.json' + q + (q ? '&' : '?') + '_=' + Date.now(), { cache: 'no-store' })
-    .then(function (r) { return r.json(); }).then(function (m) {
-      if (!m || !m.at || !m.per_code) return;
-      window.LAB_ONLINE_VAULT = m;
-      renderVault();
-      var after = vaultAsOf();
-      $('vault-update').textContent = '✓ 已刷新';
-      setVaultCheck('检查于 ' + now + ' · ' + String(m.at).slice(0, 16).replace('T', ' '));
-      $('vault-note').textContent = note + (after > before
-        ? '；线上数据仓已补齐到 ' + after + '（原 ' + before + '），本页已刷新；新增交易日需重新冻结预测'
-        : '；线上数据仓已是最新 ' + after + '，本次没有新增交易日（最近补齐 ' +
-          String(m.at).slice(0, 16).replace('T', ' ') + '）');
-      setTimeout(function () { $('vault-update').textContent = '更新数据'; }, 1800);
-    }).catch(function () {
-      $('vault-update').textContent = '更新数据';
-      setVaultCheck('检查于 ' + now + ' · 线上存档回查失败');
-      $('vault-note').textContent = note + '；线上存档回查失败（网络或权限），数据收集到 ' + before +
-        '；可刷新页面后重试';
+  var tries = 0, MAX = before.ok ? 1 : UPDATE_MAX;
+  function askVault() {
+    var q = location.search || '';
+    return fetch('full-vault.json' + q + (q ? '&' : '?') + '_=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.json(); }).then(function (m) {
+        if (m && m.at && m.per_code) window.LAB_ONLINE_VAULT = m;
+        return m;
+      }).catch(function () { return null; });
+  }
+  function finish(m) {
+    clearModelCache();
+    renderVault();
+    var F = freshInfo(code), after = vaultAsOf();
+    $('vault-update').textContent = '✓ 已刷新';
+    $('vault-force-update').disabled = false;
+    setVaultCheck('检查于 ' + now + (m ? ' · ' + String(m.at).slice(0, 16).replace('T', ' ') : ''));
+    $('vault-note').textContent = note + (F.ok
+      ? '；线上数据仓已是最新 ' + after + '，已补齐到 ' + F.latest + '，本页已刷新'
+      : '；线上数据仓仍是 ' + after + '，尚未补齐到 ' + F.latest);
+    UPDATE_BUSY = false;
+    setTimeout(function () { $('vault-update').textContent = '更新数据'; }, 1800);
+  }
+  function poll() {
+    tries++;
+    loadScript('stock-catalog.js', function () {
+      var F = freshInfo(code);
+      if (F.ok) {
+        loadScript('lab-query-data.js', function () { askVault().then(finish); });
+      } else if (tries < MAX) {
+        $('vault-fresh-sub').textContent = '已登记更新请求，正在等待数据补齐（第 ' + tries + ' 次检查）';
+        setTimeout(poll, 4000);
+      } else {
+        askVault().then(finish);
+      }
     });
+  }
+  poll();
 }
 function initTradeTab() {
   renderTradeSelectors('init');
@@ -1778,10 +1899,43 @@ function renderForwardBody(F, C, S) {
     '基准日 ' + esc(F.T || '') + '，检查于 ' + esc(String(F.checked_at || '').slice(11, 19)) +
     '，最远可选 ' + esc(C.max) + '。 09:25 竞价 ' + pct(gap) + '。</div>';
 }
+/* 非主标的的前向一步：09:25 缺口 / 开盘价 / 账户状态全用该股票自己的真实数据，
+   目标仓位机械延续所选模式冻结串的最后一天，守卫与费用同口径；方向取判断层外推概率。*/
+function forwardForTicket(code, sel, S) {
+  var Q = queryData(), q = queryStock(code), H = (TRADE.forward_strategy_history || {})[sel];
+  if (!Q || !q || !q.fwd || q.fwd.date !== sel || !H || !S.M) return null;
+  var f = q.fwd, M = S.M, N = (M.dates || []).length;
+  // 方向与把握度是判断层给的，全仓共用；不按股票改口
+  var dir = Number(H.direction_code === undefined ? 1 : H.direction_code);
+  var level = H.level === undefined ? 0 : H.level;
+  var cum = 1, i;
+  for (i = 0; i < N - 1; i++) cum *= 1 + (finite(M.ret[i]) ? M.ret[i] : 0);
+  var pxLast = cum * (1 + (finite(M.gap[N - 1]) ? M.gap[N - 1] : 0));
+  var pxFwd = cum * (1 + (finite(M.ret[N - 1]) ? M.ret[N - 1] : 0)) * (1 + f.gap);
+  var cur = S.exposure, eq = S.equity * (1 + cur * (pxFwd / pxLast - 1));
+  var freeEx = S.freeEx === undefined ? cur : S.freeEx;
+  var modes = {};
+  ['instant', 't2', 't4'].forEach(function (k) {
+    var t = ((M.strategy_modes || {}).modes || {})[k];
+    var want = t && finite((t.target || [])[N - 1]) ? t.target[N - 1] : cur;
+    var blocked = '';
+    if (f.gap >= 0.049 && want > cur + 1e-9) { want = cur; blocked = '涨停无法买入'; }
+    if (f.gap <= -0.049 && want < cur - 1e-9) { want = cur; blocked = '跌停无法卖出'; }
+    if (want < cur - 1e-9 && cur - want > freeEx + 1e-9) {
+      want = cur - freeEx; blocked = 'T+1 限卖';
+    }
+    modes[k] = { cur_exposure: cur, equity_before: eq, target: want,
+                 delta: want - cur, blocked: blocked };
+  });
+  return { target_date: sel, T: f.T, price_0925: f.open, gap: f.gap,
+           direction_code: dir, level: level, checked_at: H.checked_at,
+           trend: H.trend || null, modes: modes };
+}
 function renderStrategyBody(S, C) {
   var sel = STRATEGY_DATE, nd = S.M.next_dates || [], j = nd.indexOf(sel);
   var HIST = TRADE.forward_strategy_history || {};
-  if (j < 0 && HIST[sel]) return renderForwardBody(HIST[sel], C, S);
+  var F = activeCode() === '002650' ? (HIST[sel] || null) : forwardForTicket(activeCode(), sel, S);
+  if (j < 0 && F) return renderForwardBody(F, C, S);
   var note = '方向取已冻结预测串、价格取当日 09:30 开盘价，未使用该日收益或结果；' +
              '股数按整手 100 股换算。本页是历史回放，不产生真实世界的前向交易信号。';
   if (j < 0 || C.max < sel) {
@@ -2162,7 +2316,7 @@ function runBacktest(feedback) {
     sellFrac: sellFrac, confOn: confOn, gate: gate, buyMode: buyMode, gf: gf,
     limitOn: limitOn, fee: fee, tax: tax, slip: slip, equity: equity, exposure: exposure,
     exBefore: exBefore, eqBefore: eqBefore, capOn: capOn, CAPS: CAPS, uconsOn: uconsOn, UT: UT, utName: utName,
-    modeKey: modeKey });
+    freeEx: freeEx, modeKey: modeKey });
   if (feedback) {
     $('tr-note').textContent = '✓ ' + new Date().toLocaleTimeString('zh-CN', { hour12: false }) +
       ' 已回测 · ' + P.start + '→' + P.end + ' · 期末 ' + (equity / 10000).toFixed(2) + '万 / 收益 ' + pct(total) +
@@ -2176,12 +2330,15 @@ function runBacktest(feedback) {
 /* 「恢复默认」按钮已删除（用户 2026-12-07 15:40）；复位逻辑保留为内部函数供校验使用。*/
 function resetTradeDefaults() {
   TRADE_RANGE = 'all'; STRATEGY_DATE = ''; CAL_MONTH = '';
+  ACTIVE_TICKET = null; PENDING_TICKET = null; clearModelCache();
+  $('vault-scope-modal').hidden = true;
   if ($('tr-ticket-search')) $('tr-ticket-search').value = '';
   ['tr-capital:100000', 'tr-pos:100', 'tr-buy:up', 'tr-limit:1', 'tr-mode:instant', 'tr-latency:5',
    'tr-fee:2.5', 'tr-tax:1', 'tr-slip:2', 'tr-bigline:2'].forEach(function (s) {
     var q = s.split(':'); $(q[0]).value = q[1];
   });
   renderTradeSelectors('init');
+  renderStdV2(true);
   runBacktest(true);
 }
 function boot() {
@@ -2230,10 +2387,12 @@ function boot() {
   };
   $('cal-close').onclick = closeCalendarModal;
   $('cal-modal').onclick = function (e) { if (e.target === this) closeCalendarModal(); };
-  $('vault-update').onclick = updateVault;
-  $('vault-scope-open').onclick = function () { renderVaultScope(); $('vault-scope-modal').hidden = false; };
-  $('vault-scope-close').onclick = function () { $('vault-scope-modal').hidden = true; };
-  $('vault-scope-modal').onclick = function (e) { if (e.target === this) this.hidden = true; };
+  $('vault-update').onclick = function () { updateVault(vaultCode()); };
+  $('vault-scope-open').onclick = function () { openVaultScope(); };
+  $('vault-scope-close').onclick = closeVaultScope;
+  $('vault-scope-modal').onclick = function (e) { if (e.target === this) closeVaultScope(); };
+  $('vault-confirm').onclick = confirmTicket;
+  $('vault-force-update').onclick = function () { updateVault(vaultCode()); };
   ['tr-detail-size', 'tr-detail-order'].forEach(function (id) {
     $(id).onchange = function () { DETAIL_PAGE = 1; detailGo('first'); };
   });
@@ -2248,10 +2407,10 @@ function boot() {
     if (e.key === 'Escape') { this.value = ''; renderTicketOptions(); }
   };
   $('tr-ticket').onchange = function () {
-    renderTradeSelectors('ticket');
-    var x = catalogStock($('tr-ticket').value);
-    if (x && !x.modeled) { renderVaultScope(); $('vault-scope-modal').hidden = false; }
-    runBacktest(true);
+    var code = $('tr-ticket').value;
+    if (code === activeCode()) return;
+    // 先弹「数据收集范围」闸门，确认之后才让模拟收益与胜率明细切到新股票
+    openVaultScope(code);
   };
   $('tr-model').onchange = function () { renderTradeSelectors('model'); runBacktest(true); };
   $('tr-version').onchange = function () { runBacktest(true); };
@@ -2393,9 +2552,137 @@ function stdV2Panel(S, c) {
   trs.addEventListener('change', draw);
   draw();
 }
-function renderStdV2() {
-  if (window.__stdV2Done) return;
-  var S = window.LAB_STD_V2;
+/* 胜率明细按已确认股票现场判分：日期切分、严格二值、大小波动、同向/反向、
+   竞价信息胜率、Wilson 与冻结口径逐条一致；概率列沿用冻结判断层（全仓共用），
+   结果列全部来自该股票自己的真实日线。主标的仍读冻结统计，一个字不动。*/
+function finite(x) { return x !== null && x !== undefined && isFinite(x); }
+function up(x) { return x >= 0; }
+function big(x) { return Math.abs(x) >= 0.02; }
+function rnd4(x) { return Math.round(x * 10000) / 10000; }
+function wilson95(k, n) {
+  if (!n) return null;
+  var z = 1.96, p = k / n, d = 1 + z * z / n;
+  var c = (p + z * z / (2 * n)) / d;
+  var h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+  return [rnd4(c - h), rnd4(c + h)];
+}
+function packStat(hits, rr) {
+  var n = hits.length, k = 0, base = 0, i;
+  for (i = 0; i < n; i++) { if (hits[i]) k++; if (rr[i] < 0) base++; }
+  var v = n ? k / n : null, b = n ? base / n : null;
+  return { n: n, '命中': k, '胜率': v === null ? null : rnd4(v), Wilson95: wilson95(k, n),
+           '常数跌基线': b === null ? null : rnd4(b),
+           '相对基线增量': v === null ? null : rnd4(v - b) };
+}
+function putCell(cells, key, ii, hits, rr) {
+  cells[key] = { i: ii, h: hits.map(function (x) { return x ? '1' : '0'; }).join('') };
+  return packStat(hits, rr);
+}
+function pick(ii, hs, rr, mask) {
+  var a = [], b = [], c = [], k;
+  for (k = 0; k < ii.length; k++) if (!mask || mask[k]) { a.push(ii[k]); b.push(hs[k]); c.push(rr[k]); }
+  return [a, b, c];
+}
+function buildStdFor(code) {
+  var base = window.LAB_STD_V2, baseDD = window.LAB_STD_V2_DETAIL;
+  var Q = queryData(), q = queryStock(code);
+  if (!base || !baseDD || !Q || !q) return null;
+  var D = Q.dates, N = D.length, P = baseDD.meta['列'], TM = {}, col = {}, i, j;
+  baseDD.days.forEach(function (r) { TM[r[0]] = r; });
+  P.forEach(function (c, k) { col[c] = k; });
+  var cum = function (i0, h) {
+    var v = 1;
+    for (var k = i0; k < i0 + h; k++) { if (!finite(q.r[k])) return null; v *= 1 + q.r[k]; }
+    return v - 1;
+  };
+  var days = [];
+  for (i = 0; i < N; i++) {
+    var row = TM[D[i]] || null;
+    days.push([D[i], finite(q.r[i]) ? q.r[i] : null, cum(i, 3), cum(i, 5),
+               finite(q.g[i]) ? q.g[i] : null].concat(P.slice(5).map(function (_, k) {
+                 return row ? row[5 + k] : null;
+               })));
+  }
+  var pools = { '训练池': [], '考核池': [] };
+  for (i = 0; i < N; i++) pools[D[i] >= '2026-10-01' ? '考核池' : '训练池'].push(i);
+  var cells = {}, S2 = { '即时预测': {}, '趋势预测': {}, '指标行': base['指标行'],
+    '统一': base['统一'], '默认': base['默认'], '门禁': base['门禁'],
+    meta: Object.assign({}, base.meta) };
+  ['ins_all', 'ins_mom', 'ins_state'].forEach(function (key) {
+    S2['即时预测'][key] = {};
+    Object.keys(pools).forEach(function (pool) {
+      var gi = [], ga = [], pp = [], gg = [], rr = [], gaa = [], raa = [];
+      pools[pool].forEach(function (i0) {
+        var p = days[i0][col[key]], g = days[i0][4], r = days[i0][1];
+        if (finite(r) && finite(p) && finite(g)) { gi.push(i0); pp.push(p); gg.push(g); rr.push(r); }
+        if (finite(r) && finite(g)) { ga.push(i0); gaa.push(g); raa.push(r); }
+      });
+      var d = pp.map(function (x) { return x > 0.5; });
+      var dg = gg.map(up), h = [], same = [], b = [];
+      for (j = 0; j < gi.length; j++) {
+        h.push(d[j] === up(rr[j])); same.push(d[j] === dg[j]); b.push(big(rr[j]));
+      }
+      var ha = [], ba = [];
+      for (j = 0; j < ga.length; j++) { ha.push(up(gaa[j]) === up(raa[j])); ba.push(big(raa[j])); }
+      var spec = {
+        '总胜率': pick(gi, h, rr),
+        '小波动胜率': pick(gi, h, rr, b.map(function (x) { return !x; })),
+        '大波动胜率': pick(gi, h, rr, b),
+        '大波动·同向时胜率': pick(gi, h, rr, b.map(function (x, k) { return x && same[k]; })),
+        '小波动·同向时胜率': pick(gi, h, rr, b.map(function (x, k) { return !x && same[k]; })),
+        '大波动·反向时胜率': pick(gi, h, rr, b.map(function (x, k) { return x && !same[k]; })),
+        '小波动·反向时胜率': pick(gi, h, rr, b.map(function (x, k) { return !x && !same[k]; })),
+        '大波动·竞价信息胜率': pick(ga, ha, raa, ba),
+        '小波动·竞价信息胜率': pick(ga, ha, raa, ba.map(function (x) { return !x; }))
+      };
+      base['指标行']['即时预测'].forEach(function (nm) {
+        var a = spec[nm];
+        S2['即时预测'][key][nm] = S2['即时预测'][key][nm] || {};
+        S2['即时预测'][key][nm][pool] = putCell(cells, '即时预测|' + key + '|' + pool + '|' + nm,
+                                                a[0], a[1], a[2]);
+      });
+    });
+  });
+  [['T+3', 3, ['tr3_all', 'tr3_mom']], ['T+5', 5, ['tr5_all', 'tr5_mom']]].forEach(function (H) {
+    var hor = H[0], ti = hor === 'T+3' ? 2 : 3, ks = H[2];
+    S2['趋势预测'][hor] = {};
+    ks.forEach(function (key) {
+      S2['趋势预测'][hor][key] = {};
+      Object.keys(pools).forEach(function (pool) {
+        var gi = [], pp = [], rr = [];
+        pools[pool].forEach(function (i0) {
+          var p = days[i0][col[key]], r = days[i0][ti];
+          if (finite(r) && finite(p)) { gi.push(i0); pp.push(p); rr.push(r); }
+        });
+        var h = [], b = [];
+        for (j = 0; j < gi.length; j++) { h.push((pp[j] > 0.5) === up(rr[j])); b.push(big(rr[j])); }
+        var spec = { '总胜率': pick(gi, h, rr),
+          '小波动胜率': pick(gi, h, rr, b.map(function (x) { return !x; })),
+          '大波动胜率': pick(gi, h, rr, b) };
+        base['指标行']['趋势预测'].forEach(function (nm) {
+          var a = spec[nm];
+          S2['趋势预测'][hor][key][nm] = S2['趋势预测'][hor][key][nm] || {};
+          S2['趋势预测'][hor][key][nm][pool] = putCell(cells,
+            '趋势预测|' + hor + '|' + key + '|' + pool + '|' + nm, a[0], a[1], a[2]);
+        });
+      });
+    });
+  });
+  S2.meta['训练池计分日'] = S2['即时预测'].ins_all['总胜率']['训练池'].n;
+  S2.meta['考核池计分日'] = S2['即时预测'].ins_all['总胜率']['考核池'].n;
+  var DD2 = { meta: Object.assign({}, baseDD.meta), models: baseDD.models, days: days, cells: cells };
+  return { S: S2, DD: DD2 };
+}
+function activeStd() {
+  var fallback = { S: window.LAB_STD_V2, DD: window.LAB_STD_V2_DETAIL };
+  var code = activeCode();
+  if (code === '002650' || !fallback.S || !fallback.DD) return fallback;
+  if (!STD_CACHE[code]) STD_CACHE[code] = buildStdFor(code);
+  return STD_CACHE[code] || fallback;
+}
+function renderStdV2(force) {
+  if (window.__stdV2Done && !force) return;
+  var S = activeStd().S;
   if (!S) return;
   window.__stdV2Done = true;
   stdV2Panel(S, { ins: 'trv2-ins-sel', h: 'trv2-h-sel', tr: 'trv2-tr-sel',
@@ -2407,11 +2694,11 @@ function renderStdV2() {
 /* 逐格下钻：胜率明细里任一数据点都能点开 constituent 逐日清单 */
 var STD_DET = { key: '', page: 0, size: 100 };
 function stdDetailCell() {
-  var DD = window.LAB_STD_V2_DETAIL;
+  var DD = activeStd().DD;
   return DD && DD.cells ? DD.cells[STD_DET.key] : null;
 }
 function stdDetailInfo(key) {
-  var a = key.split('|'), DD = window.LAB_STD_V2_DETAIL, m = DD.meta;
+  var a = key.split('|'), DD = activeStd().DD, m = DD.meta;
   if (a[0] === '即时预测') {
     return { kind: '即时预测', model: a[1], pool: a[2], metric: a[3], hor: 'T',
              target: 1, prob: m['列'].indexOf(a[1]), auctionCell: a[3].indexOf('竞价信息胜率') >= 0 };
@@ -2420,7 +2707,7 @@ function stdDetailInfo(key) {
            target: a[1] === 'T+3' ? 2 : 3, prob: m['列'].indexOf(a[2]), auctionCell: false };
 }
 function renderStdDetail() {
-  var DD = window.LAB_STD_V2_DETAIL, C = stdDetailCell(), I = stdDetailInfo(STD_DET.key);
+  var DD = activeStd().DD, C = stdDetailCell(), I = stdDetailInfo(STD_DET.key);
   if (!DD || !C) return;
   var el = function (id) { return document.getElementById(id); };
   var n = C.i.length, hit = 0;
@@ -2461,7 +2748,7 @@ function renderStdDetail() {
     : '模型一律不看 09:25 竞价；竞价只用于同向/反向对照与竞价信息胜率。带「竞价信息胜率」的格子，判断方向列展示的是竞价方向。';
 }
 function openStdDetail(key) {
-  var DD = window.LAB_STD_V2_DETAIL;
+  var DD = activeStd().DD;
   if (!DD || !DD.cells || !DD.cells[key]) return;
   STD_DET.key = key; STD_DET.page = 0;
   $('std-detail-modal').hidden = false;
