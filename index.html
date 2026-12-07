@@ -1474,14 +1474,26 @@ function renderVault() {
       sets.push('<div class="vs"><span>线上 · ' + esc(x.name) + '</span><b>' + esc(x.last || '—') + ' · ' + x.rows + ' 行' +
         (x.appended ? '（本次 +' + x.appended + '）' : '') + '</b></div>');
     });
+    var PL = OV.panel;
+    if (PL && PL['板块']) {
+      Object.keys(PL['板块']).forEach(function (g) {
+        var q = PL['板块'][g];
+        sets.push('<div class="vs"><span>线上板块 · ' + esc(q['名称']) + '</span><b>' + q['成员数'] + ' 只 / ' +
+          q['维度数'] + ' 维 / ' + q['总行数'] + ' 行</b></div>');
+      });
+      sets.push('<div class="vs"><span>板块每日分片（7 天轮完整个食品 + ST 板块）</span><b>' +
+        esc(PL['shard'] || '—') + ' · 已更新 ' + esc(String(PL['at'] || '').slice(0, 16).replace('T', ' ')) + '</b></div>');
+    }
     Object.keys(OV.global_sources || {}).forEach(function (k) {
       var x = OV.global_sources[k];
       sets.push('<div class="vs"><span>线上全局 · ' + esc(x.name) + '</span><b>' + esc(x.last || '—') + ' · ' + x.rows + ' 行</b></div>');
     });
     $('vault-sets').innerHTML = sets.join('');
     $('vault-sets').setAttribute('data-online-vault', '1');
-    $('vault-online').textContent = '线上已补齐 ' + esc(String(OV.at).slice(0, 16).replace('T', ' ')) + ' · ' +
-      OV.codes.length + ' 只股票 × ' + OV.dimensions + ' 个维度 · 共 ' + OV.total_rows + ' 行 · 本次全量新增 ' +
+    $('vault-online').textContent = '线上已补齐 ' + String(OV.at).slice(0, 16).replace('T', ' ') + ' · 主标的 ' +
+      OV.codes.join('、') + '（' + OV.dimensions + ' 维）· 板块 ' +
+      (OV.panel ? OV.panel['板块去重成员数'] + ' 只 × ' + OV.panel['板块建模维度'].length + ' 维（食品 + ST，每日 ' +
+        OV.panel['shard'] + ' 分片轮换）' : '—') + ' · 主仓共 ' + OV.total_rows + ' 行 · 本次全量新增 ' +
       (Object.keys(OV.per_code).reduce(function (a, k) { return a + (OV.per_code[k].appended || 0); }, 0) +
        Object.keys(OV.global_sources || {}).reduce(function (a, k) { return a + (OV.global_sources[k].appended || 0); }, 0)) +
       ' 行 · 分钟仓已积累 ' + (OV.minute.trading_days || 0) + ' 个交易日（到 ' + esc(OV.minute.last || '—') +
