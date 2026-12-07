@@ -95,6 +95,7 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
 .h-left{display:flex;align-items:center;gap:10px;min-width:0}
 .h-left select{border:1px solid var(--line);border-radius:7px;padding:6px 10px;
   font-size:12.5px;font-weight:600;color:var(--ink);background:#fff;min-width:0;max-width:170px}
+.h-left button.ghost{padding:5px 11px;font-size:14px;line-height:1.35}
 .sel-empty{padding:28px 12px;text-align:center;color:var(--sub);font-size:12.5px}
 .sel-sum{background:#f3f7fb;font-weight:650}
 .sel-sum td{border-top:2px solid var(--line);border-bottom:none}
@@ -243,7 +244,10 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
         </div>
       </div>
       <div class="card">
-        <div class="h"><div class="h-left"><h2>选股结果</h2><select id="lq-sel-day"></select></div><span class="note" id="lq-sel-scope"></span></div>
+        <div class="h"><div class="h-left"><h2>选股结果</h2><select id="lq-sel-day"></select>
+          <button class="ghost" id="lq-sel-prev" type="button" title="上一个交易日">‹</button>
+          <button class="ghost" id="lq-sel-next" type="button" title="下一个交易日">›</button>
+        </div><span class="note" id="lq-sel-scope"></span></div>
         <div class="body">
           <div class="scroll"><table id="lq-sel-tbl"><thead id="lq-sel-head"></thead><tbody id="lq-sel-body"></tbody></table></div>
           <div class="sel-empty" id="lq-sel-empty">选好后点击选股</div>
@@ -415,11 +419,23 @@ function selRange() {
   if (a > b) b = a;
   return [a, b];
 }
+function renderSelNav() {
+  var s = $('lq-sel-day');
+  $('lq-sel-prev').disabled = s.selectedIndex <= 0;
+  $('lq-sel-next').disabled = s.selectedIndex >= s.options.length - 1;
+}
+function selNavStep(k) {
+  var s = $('lq-sel-day'), t = s.selectedIndex + k;
+  if (t < 0 || t >= s.options.length) return;
+  s.selectedIndex = t;
+  renderSelDay();
+}
 function renderSelDays(a, b) {
   var sel = $('lq-sel-day'), D = Q.dates, cur = sel.value, html = [], i;
   for (i = a; i <= b; i++) html.push('<option value="' + D[i] + '">' + D[i] + '</option>');
   sel.innerHTML = html.join('');
   sel.value = (cur && cur >= D[a] && cur <= D[b]) ? cur : D[b];
+  renderSelNav();
 }
 function renderSelHead() {
   $('lq-sel-head').innerHTML = '<tr>' +
@@ -556,6 +572,7 @@ function runSelection() {
 function renderSelDay() {
   var S = SELCACHE;
   if (!S) return;
+  renderSelNav();
   var v = $('lq-sel-day').value, x = null, k;
   for (k = 0; k < S.days.length; k++) if (Q.dates[S.days[k].i] === v) x = S.days[k];
   if (!x) x = S.days[S.days.length - 1];
@@ -722,6 +739,8 @@ function init() {
   ['lq-sel-from', 'lq-sel-to', 'lq-sel-cap', 'lq-sel-ratio',
    'lq-sel-ex-st', 'lq-sel-ex-star'].forEach(function (id) { $(id).onchange = runSelection; });
   $('lq-sel-day').onchange = renderSelDay;
+  $('lq-sel-prev').onclick = function () { selNavStep(-1); };
+  $('lq-sel-next').onclick = function () { selNavStep(1); };
   $('lq-sel-run').disabled = false;
   $('lq-run').onclick = runQuery;
   $('lq-order').onchange = function () { SORT_DIR = this.value; sortRows(); PAGE = 1; render(); };
