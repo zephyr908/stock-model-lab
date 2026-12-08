@@ -958,7 +958,10 @@ window.LQ_UNIVERSE_HOOK = function () {
 };
 function renderMbRate() {
   var R = window.LAB_MAINBOARD_RATE;
-  if (!R || !R['训练段']) return;
+  if (!R) return;
+  $('lq-mb-decile-tbl').setAttribute('data-rows', '0');
+  $('lq-mb-ledger-tbl').setAttribute('data-rows', String((R['台账'] || []).length));
+  if (!R['训练段']) return;
   var s = R['训练段'], f = R['新考核段'] || {};
   $('lq-mb-rate-sha').textContent = String(R.freeze_sha || '').slice(0, 12);
   $('lq-mb-all').textContent = pct(s['全体成功率']);
