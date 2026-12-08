@@ -220,6 +220,11 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
             <div class="fi fi-wide"><label for="lq-sel-model">选股模型</label><select id="lq-sel-model">
               <option value="selection_score">全市场选股分模型</option>
               <option value="food_portfolio_strategy">食品板块选股交易策略模型</option></select></div>
+            <div class="fi fi-wide"><label for="lq-sel-strategy">选股策略</label><select id="lq-sel-strategy">
+              <option value="">上线版</option>
+              <option value="merge3_top3">至少3组·前3</option>
+              <option value="any_top3">任一组·前3</option>
+              <option value="merge3_top5">至少3组·前5</option></select></div>
             <div class="fi"><label for="lq-sel-cap">初始资金</label><input type="number" id="lq-sel-cap" value="100000" min="1000" step="1000"></div>
             <div class="fi"><label for="lq-sel-ratio">每日使用资金比例上限</label>
               <div class="inum"><input type="number" id="lq-sel-ratio" value="100" min="1" max="100" step="1"><span>%</span></div></div>
@@ -263,6 +268,7 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
 </div>
 <script>window.LQ_DATA_READY=false;(function(){var s=document.createElement('script');s.src='lab-query-data.js'+(location.search||'');s.onload=function(){window.LQ_DATA_READY=true};s.onerror=function(){window.LQ_DATA_ERROR=true};document.head.appendChild(s)})();</script>
 <script>window.LQ_TODAY_READY=false;(function(){var s=document.createElement('script');s.src='lab-today-data.js'+(location.search||'');s.onload=function(){window.LQ_TODAY_READY=true;if(window.LQ_TODAY_HOOK)window.LQ_TODAY_HOOK()};s.onerror=function(){window.LQ_TODAY_ERROR=true};document.head.appendChild(s)})();</script>
+<script>window.LQ_STRATEGY_READY=false;(function(){var s=document.createElement('script');s.src='lab-strategy-data.js'+(location.search||'');s.onload=function(){window.LQ_STRATEGY_READY=true;if(window.LQ_STRATEGY_HOOK)window.LQ_STRATEGY_HOOK()};s.onerror=function(){window.LQ_STRATEGY_ERROR=true};document.head.appendChild(s)})();</script>
 <script>
 /* 股票收益明细查询：判断模型 / 交易策略模型 / 模拟时段选好后，
    用与模拟交易台同一套统一时钟引擎（T+1、涨跌停守卫、费用同口径）逐只回放真实日线。*/
@@ -535,17 +541,31 @@ function sellPrice(buy, os, lds) {
   var k = sellStep(buy, os, lds);
   return k < 0 ? null : os[k];
 }
+function strategyAt(i) {
+  var SX = window.LAB_STOCK_STRATEGY, key = $('lq-sel-strategy').value;
+  if (!SX || !key) return null;
+  var s = null, n;
+  for (n = 0; n < SX.strategies.length; n++)
+    if (SX.strategies[n].key === key) s = SX.strategies[n];
+  if (!s || !s.picks[i]) return null;
+  var cs = s.picks[i], hs = s.hit[i], hm = {}, k;
+  for (k = 0; k < cs.length; k++) hm[cs[k]] = hs[k];
+  return { codes: cs, hit: hm };
+}
 function calcDay(i, C, budget) {
   var T = window.LAB_STOCK_TODAY, k = i - Q.dates.length, ext = k >= 0 && !!T;
+  var SP = strategyAt(i);
   var ranked = Object.keys(C.SC.scores).filter(function (c) {
     return C.allow[c];
   }).sort(function (a, b) {
     return (scoreAt(b, i) - scoreAt(a, i)) || a.localeCompare(b);
   });
-  var codes = C.scoreMode ? ranked.slice(0, C.N) :
+  var codes = C.strategy
+    ? (SP ? SP.codes.filter(function (c) { return C.allow[c]; }) : [])
+    : (C.scoreMode ? ranked.slice(0, C.N) :
     (ext ? [] : Object.keys(C.PF.per_stock).filter(function (c) {
       return C.allow[c] && C.PF.per_stock[c][i] > 1e-9;
-    }));
+    })));
   var alloc0 = C.scoreMode ? budget / Math.max(1, codes.length) : 0;
   var out = codes.map(function (c, t) {
     var st = C.SMAP[c];
@@ -567,7 +587,8 @@ function calcDay(i, C, budget) {
     var sellDay = recv === null ? null : i + step + 1;
     var up = os.some(function (v) { return v !== null && v !== undefined && buy > 0 && v > buy; });
     var known = os[2] !== null && os[2] !== undefined;
-    var hit = ext ? null : (up ? true : (known ? false : null));
+    var hit = SP ? (SP.hit[c] === 1 ? true : (SP.hit[c] === 0 ? false : null))
+                 : (ext ? null : (up ? true : (known ? false : null)));
     var ret = (cost > 0 && recv !== null) ? recv / cost - 1 : null;
     return { code: c, label: st ? st.label : c, sub: st ? st.sub : '',
              score: C.scoreMode ? scoreAt(c, i) : null, shares: shares, cost: cost,
@@ -592,6 +613,7 @@ function selContext(a, b) {
   var cap = Number($('lq-sel-cap').value);
   return { SC: Q.selection, PF: PF, SMAP: SMAP, allow: allow,
            scoreMode: $('lq-sel-model').value === 'selection_score',
+           strategy: $('lq-sel-strategy').value,
            N: selTop(), cap: isFinite(cap) && cap >= 1000 ? cap : 100000,
            exSt: exSt, exStar: exStar, ratio: selRatio(),
            FEE: Q.fee, TAX: Q.tax, SLIP: Q.slip, a: a, b: b };
@@ -665,7 +687,7 @@ function runSelection() {
   renderSelDays(a, b);
   var C = selContext(a, b);
   $('lq-sel-top').disabled = !C.scoreMode;
-  var key = [a, b, C.N, C.cap, C.scoreMode, C.exSt, C.exStar, C.ratio].join('|');
+  var key = [a, b, C.N, C.cap, C.scoreMode, C.exSt, C.exStar, C.ratio, C.strategy].join('|');
   if (!SELCACHE || SELCACHE.key !== key) {
     var built = buildDays(a, b, C);
     SELCACHE = { key: key, C: C, a: a, b: b, days: built.days,
@@ -843,6 +865,7 @@ function init() {
   $('lq-sel-run').onclick = runSelection;
   $('lq-sel-top').onchange = runSelection;
   $('lq-sel-model').onchange = runSelection;
+  $('lq-sel-strategy').onchange = runSelection;
   ['lq-sel-from', 'lq-sel-to', 'lq-sel-cap', 'lq-sel-ratio',
    'lq-sel-ex-st', 'lq-sel-ex-star'].forEach(function (id) { $(id).onchange = runSelection; });
   $('lq-sel-day').onchange = renderSelDay;
@@ -871,6 +894,10 @@ window.LQ_TODAY_HOOK = function () {
   var E = selDates();
   $('lq-sel-from').max = E[E.length - 1];
   $('lq-sel-to').max = E[E.length - 1];
+  SELCACHE = null; runSelection();
+};
+window.LQ_STRATEGY_HOOK = function () {
+  if (!Q) return;
   SELCACHE = null; runSelection();
 };
 init();
