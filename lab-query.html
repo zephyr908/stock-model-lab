@@ -219,7 +219,8 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
             <div class="fi"><label for="lq-sel-to">结束日期</label><input type="date" id="lq-sel-to"></div>
             <div class="fi fi-wide"><label for="lq-sel-stocktype">股票类型</label><select id="lq-sel-stocktype">
               <option value="all">全部股票</option>
-              <option value="food">食品板块</option></select></div>
+              <option value="food">食品板块</option>
+              <option value="mainboard">主板3194</option></select></div>
             <div class="fi fi-wide"><label for="lq-sel-model">选股模型</label><select id="lq-sel-model">
               <option value="selection_score">全市场选股分模型</option>
               <option value="food_portfolio_strategy">食品板块选股交易策略模型</option></select></div>
@@ -645,11 +646,13 @@ function selContext(a, b) {
     if (Q.strategies[k].key === 'food_portfolio_strategy') PF = Q.strategies[k];
   var exSt = $('lq-sel-ex-st').checked, exStar = $('lq-sel-ex-star').checked;
   var stype = $('lq-sel-stocktype').value;
+  var isMB = function (c) { return /^(60|00)/.test(c); };
   Q.stocks.forEach(function (s) {
     SMAP[s.code] = s;
     var kd = stKind(s);
     if ((kd === 1 && exSt) || (kd === 2 && exStar)) return;
     if (stype === 'food' && s.group !== 'food' && s.group !== 'both') return;
+    if (stype === 'mainboard' && !isMB(s.code)) return;
     allow[s.code] = 1;
   });
   var UN = window.LAB_STOCK_UNIVERSE;
@@ -657,6 +660,7 @@ function selContext(a, b) {
     for (k = 0; k < UN.codes.length; k++) {
       var nm = UN.names[k];
       if ((nm.indexOf('*ST') === 0 && exStar) || (nm.indexOf('ST') === 0 && exSt)) continue;
+      if (stype === 'mainboard' && !isMB(UN.codes[k])) continue;
       allow[UN.codes[k]] = 1;
     }
   }
