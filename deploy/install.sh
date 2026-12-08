@@ -53,6 +53,10 @@ else
   systemctl enable --now stock-model-lab
 fi
 systemctl is-active --quiet stock-model-lab || { echo "INSTALL_FAIL service not active"; exit 1; }
+cp -a "$HERE/lab-sync.service" "$HERE/lab-sync.timer" /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now lab-sync.timer
+systemctl is-active --quiet lab-sync.timer || { echo "INSTALL_FAIL sync timer not active"; exit 1; }
 nginx -t >/dev/null 2>&1 && systemctl reload nginx
 curl -fsS http://127.0.0.1:8791/api/health
 echo
