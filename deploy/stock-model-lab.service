@@ -1,0 +1,15 @@
+[Unit]
+Description=Stock Model Lab static site + mainboard on-demand API
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/project/stock-model-lab/deploy
+ExecStart=/usr/bin/node /project/stock-model-lab/deploy/server.cjs
+Environment=LAB_PORT=8791
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
