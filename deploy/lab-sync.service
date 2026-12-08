@@ -1,6 +1,0 @@
-[Unit]
-Description=Pull stock-model-lab repo updates
-
-[Service]
-Type=oneshot
-ExecStart=/usr/bin/bash /project/stock-model-lab/deploy/lab-sync.sh
