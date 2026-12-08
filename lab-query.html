@@ -510,11 +510,24 @@ function selNavStep(k) {
   s.selectedIndex = t;
   renderSelDay();
 }
-function renderSelDays(a, b) {
-  var sel = $('lq-sel-day'), D = selDates(), cur = sel.value, html = [], i;
-  for (i = a; i <= b; i++) html.push('<option value="' + D[i] + '">' + D[i] + '</option>');
+function selPickDays(S) {
+  if (!S.C.strategy) return null;
+  var out = [], k;
+  for (k = 0; k < S.days.length; k++) if (S.days[k].out.length > 0) out.push(S.days[k].i);
+  return out;
+}
+function renderSelDays(a, b, list) {
+  var sel = $('lq-sel-day'), D = selDates(), cur = sel.value, html = [], i, k;
+  if (!list) { list = []; for (i = a; i <= b; i++) list.push(i); }
+  if (!list.length) {
+    sel.innerHTML = '';
+    renderSelNav();
+    return;
+  }
+  for (k = 0; k < list.length; k++) html.push('<option value="' + D[list[k]] + '">' + D[list[k]] + '</option>');
   sel.innerHTML = html.join('');
-  sel.value = (cur && cur >= D[a] && cur <= D[b]) ? cur : D[b];
+  sel.value = (cur && cur >= D[list[0]] && cur <= D[list[list.length - 1]] &&
+               list.some(function (x) { return D[x] === cur; })) ? cur : D[list[list.length - 1]];
   renderSelNav();
 }
 function renderSelHead() {
@@ -684,7 +697,6 @@ function renderSelStat(S) {
 function runSelection() {
   if (!Q) return;
   var rg = selRange(), a = rg[0], b = rg[1];
-  renderSelDays(a, b);
   var C = selContext(a, b);
   $('lq-sel-top').disabled = !C.scoreMode;
   var key = [a, b, C.N, C.cap, C.scoreMode, C.exSt, C.exStar, C.ratio, C.strategy].join('|');
@@ -694,6 +706,7 @@ function runSelection() {
                  end: built.end, turnover: built.turnover };
     renderSelStat(SELCACHE);
   }
+  renderSelDays(a, b, selPickDays(SELCACHE));
   renderSelDay();
 }
 function renderSelDay() {
