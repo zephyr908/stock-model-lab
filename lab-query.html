@@ -76,6 +76,7 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
 .lstab.on{color:var(--accent);border-bottom-color:var(--accent)}
 .lsel{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:flex-end}
 .cks{display:flex;align-items:center;gap:16px;min-height:34px}
+.cks-wrap{flex-wrap:wrap;gap:10px 16px;min-height:34px;padding:3px 0}
 .cks label{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;
   color:var(--ink);white-space:nowrap}
 .cks input[type=checkbox]{width:15px;height:15px;min-width:15px;accent-color:var(--accent);cursor:pointer}
@@ -228,6 +229,15 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
                 <label for="lq-sel-ex-st"><input type="checkbox" id="lq-sel-ex-st">排除 ST</label>
                 <label for="lq-sel-ex-star"><input type="checkbox" id="lq-sel-ex-star">排除 *ST</label>
               </div></div>
+            <div class="fi fi-wide"><label>正向条件</label>
+              <div class="cks cks-wrap" id="lq-sel-filters">
+                <label for="lq-sel-f0"><input type="checkbox" id="lq-sel-f0" data-f="0">消息没被价格抢跑</label>
+                <label for="lq-sel-f1"><input type="checkbox" id="lq-sel-f1" data-f="1">近20日无龙虎榜</label>
+                <label for="lq-sel-f2"><input type="checkbox" id="lq-sel-f2" data-f="2">有增减持公告</label>
+                <label for="lq-sel-f3"><input type="checkbox" id="lq-sel-f3" data-f="3">近3日无个股资讯</label>
+                <label for="lq-sel-f4"><input type="checkbox" id="lq-sel-f4" data-f="4">近10日有公告</label>
+                <label for="lq-sel-f5"><input type="checkbox" id="lq-sel-f5" data-f="5">资金与价格同向</label>
+              </div></div>
             <button class="primary" id="lq-sel-run" type="button" disabled>选股</button>
           </div>
         </div>
@@ -262,6 +272,7 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
   </div>
 </div>
 <script>window.LQ_DATA_READY=false;(function(){var s=document.createElement('script');s.src='lab-query-data.js'+(location.search||'');s.onload=function(){window.LQ_DATA_READY=true};s.onerror=function(){window.LQ_DATA_ERROR=true};document.head.appendChild(s)})();</script>
+<script>window.LQ_FILTER_READY=false;(function(){var s=document.createElement('script');s.src='lab-filter-data.js'+(location.search||'');s.onload=function(){window.LQ_FILTER_READY=true;if(window.LQ_FILTER_HOOK)window.LQ_FILTER_HOOK()};s.onerror=function(){window.LQ_FILTER_ERROR=true};document.head.appendChild(s)})();</script>
 <script>
 /* 股票收益明细查询：判断模型 / 交易策略模型 / 模拟时段选好后，
    用与模拟交易台同一套统一时钟引擎（T+1、涨跌停守卫、费用同口径）逐只回放真实日线。*/
@@ -524,14 +535,28 @@ function sellPrice(buy, os, lds) {
   var k = sellStep(buy, os, lds);
   return k < 0 ? null : os[k];
 }
+function selFilters() {
+  var out = [], ns = $('lq-sel-filters').querySelectorAll('input[type=checkbox]'), k;
+  for (k = 0; k < ns.length; k++) if (ns[k].checked) out.push(Number(ns[k].getAttribute('data-f')));
+  return out;
+}
+function filterOk(c, i, filters) {
+  if (!filters.length || !window.LAB_STOCK_FILTER) return true;
+  var B = window.LAB_STOCK_FILTER, s = B.bits && B.bits[c];
+  if (!s || i >= s.length) return true;
+  var m = s.charCodeAt(i) - 48, k;
+  for (k = 0; k < filters.length; k++) if (!(m & (1 << filters[k]))) return false;
+  return true;
+}
 function calcDay(i, C, budget) {
-  var ranked = Object.keys(C.SC.scores).filter(function (c) { return C.allow[c]; })
-    .sort(function (a, b) {
+  var ranked = Object.keys(C.SC.scores).filter(function (c) {
+    return C.allow[c] && filterOk(c, i, C.filters);
+  }).sort(function (a, b) {
     return (C.SC.scores[b][i] - C.SC.scores[a][i]) || a.localeCompare(b);
   });
   var codes = C.scoreMode ? ranked.slice(0, C.N) :
     Object.keys(C.PF.per_stock).filter(function (c) {
-      return C.allow[c] && C.PF.per_stock[c][i] > 1e-9;
+      return C.allow[c] && filterOk(c, i, C.filters) && C.PF.per_stock[c][i] > 1e-9;
     });
   var alloc0 = C.scoreMode ? budget / Math.max(1, codes.length) : 0;
   var out = codes.map(function (c) {
@@ -577,7 +602,7 @@ function selContext(a, b) {
   return { SC: Q.selection, PF: PF, SMAP: SMAP, allow: allow,
            scoreMode: $('lq-sel-model').value === 'selection_score',
            N: selTop(), cap: isFinite(cap) && cap >= 1000 ? cap : 100000,
-           exSt: exSt, exStar: exStar, ratio: selRatio(),
+           exSt: exSt, exStar: exStar, ratio: selRatio(), filters: selFilters(),
            FEE: Q.fee, TAX: Q.tax, SLIP: Q.slip, a: a, b: b };
 }
 // 一个账户从头滚到尾：初始资金只注入一次；每天开盘先收回当天到期的卖出，
@@ -633,6 +658,7 @@ function renderSelStat(S) {
   card.setAttribute('data-ex-st', String(S.C.exSt));
   card.setAttribute('data-ex-star', String(S.C.exStar));
   card.setAttribute('data-ratio', String(S.C.ratio));
+  card.setAttribute('data-filters', S.C.filters.join(','));
   card.setAttribute('data-profit', String(profit === null ? '' : Math.round(profit * 1000000) / 1000000));
 }
 function runSelection() {
@@ -641,7 +667,8 @@ function runSelection() {
   renderSelDays(a, b);
   var C = selContext(a, b);
   $('lq-sel-top').disabled = !C.scoreMode;
-  var key = [a, b, C.N, C.cap, C.scoreMode, C.exSt, C.exStar, C.ratio].join('|');
+  var key = [a, b, C.N, C.cap, C.scoreMode, C.exSt, C.exStar, C.ratio,
+             C.filters.join(',')].join('|');
   if (!SELCACHE || SELCACHE.key !== key) {
     var built = buildDays(a, b, C);
     SELCACHE = { key: key, C: C, a: a, b: b, days: built.days,
@@ -819,6 +846,8 @@ function init() {
   $('lq-sel-model').onchange = runSelection;
   ['lq-sel-from', 'lq-sel-to', 'lq-sel-cap', 'lq-sel-ratio',
    'lq-sel-ex-st', 'lq-sel-ex-star'].forEach(function (id) { $(id).onchange = runSelection; });
+  Array.prototype.forEach.call($('lq-sel-filters').querySelectorAll('input[type=checkbox]'),
+    function (box) { box.onchange = runSelection; });
   $('lq-sel-day').onchange = renderSelDay;
   $('lq-sel-prev').onclick = function () { selNavStep(-1); };
   $('lq-sel-next').onclick = function () { selNavStep(1); };
@@ -840,6 +869,7 @@ function init() {
   $('lq-run').disabled = false;
   runSelection();
 }
+window.LQ_FILTER_HOOK = function () { if (Q) { SELCACHE = null; runSelection(); } };
 init();
 window.addEventListener('load', init);
 var INIT_TIMER = setInterval(function () { init(); if (BOUND) clearInterval(INIT_TIMER); }, 300);
