@@ -267,8 +267,26 @@ td.pf-pick{white-space:normal;text-align:left;line-height:1.7}
         </div>
       </div>
     </div>
+    <div class="card" id="lq-mb-rate-card">
+      <div class="h"><h2>主板3194选股分模型</h2><span class="note" id="lq-mb-rate-sha"></span></div>
+      <div class="body">
+        <div class="srate">
+          <div class="sr"><span>全体成功率</span><b id="lq-mb-all">—</b></div>
+          <div class="sr"><span>前3成功率</span><b id="lq-mb-top3">—</b></div>
+          <div class="sr"><span>前5成功率</span><b id="lq-mb-top5">—</b></div>
+          <div class="sr"><span>前10成功率</span><b id="lq-mb-top10">—</b></div>
+          <div class="sr"><span>前20成功率</span><b id="lq-mb-top20">—</b></div>
+          <div class="sr"><span>前20增量</span><b id="lq-mb-lift">—</b></div>
+          <div class="sr"><span>新考核段成功率</span><b id="lq-mb-fresh">—</b></div>
+          <div class="sr"><span>已揭晓 / 推荐</span><b id="lq-mb-count">—</b></div>
+        </div>
+        <div class="scroll" style="margin-top:14px"><table id="lq-mb-decile-tbl"><thead id="lq-mb-decile-head"></thead><tbody id="lq-mb-decile-body"></tbody></table></div>
+        <div class="scroll" style="margin-top:14px;max-height:360px"><table id="lq-mb-ledger-tbl"><thead id="lq-mb-ledger-head"></thead><tbody id="lq-mb-ledger-body"></tbody></table></div>
+      </div>
+    </div>
   </div>
 </div>
+<script>window.LQ_MB_RATE_READY=false;(function(){var s=document.createElement('script');s.src='lab-mainboard-rate.js'+(location.search||'');s.onload=function(){window.LQ_MB_RATE_READY=true;if(window.LQ_MB_RATE_HOOK)window.LQ_MB_RATE_HOOK()};s.onerror=function(){window.LQ_MB_RATE_ERROR=true};document.head.appendChild(s)})();</script>
 <script>window.LQ_DATA_READY=false;(function(){var s=document.createElement('script');s.src='lab-query-data.js'+(location.search||'');s.onload=function(){window.LQ_DATA_READY=true};s.onerror=function(){window.LQ_DATA_ERROR=true};document.head.appendChild(s)})();</script>
 <script>window.LQ_TODAY_READY=false;(function(){var s=document.createElement('script');s.src='lab-today-data.js'+(location.search||'');s.onload=function(){window.LQ_TODAY_READY=true;if(window.LQ_TODAY_HOOK)window.LQ_TODAY_HOOK()};s.onerror=function(){window.LQ_TODAY_ERROR=true};document.head.appendChild(s)})();</script>
 <script>window.LQ_STRATEGY_READY=false;(function(){var s=document.createElement('script');s.src='lab-strategy-data.js'+(location.search||'');s.onload=function(){window.LQ_STRATEGY_READY=true;if(window.LQ_STRATEGY_HOOK)window.LQ_STRATEGY_HOOK()};s.onerror=function(){window.LQ_STRATEGY_ERROR=true};document.head.appendChild(s)})();</script>
@@ -446,6 +464,7 @@ function updateLabVault() {
     try { localStorage.setItem(LQ_SYNC_KEY, s); } catch (e) { /* 隐私模式忽略 */ }
     Q = window.LAB_STOCK_QUERY || Q;
     if (Q) { SELCACHE = null; runSelection(); }
+    renderMbRate();
     btn.textContent = '✓ 已刷新';
     btn.disabled = false;
     LQ_BUSY = false;
@@ -453,7 +472,9 @@ function updateLabVault() {
   }
   lqLoadScript('stock-catalog.js', function () {
     lqLoadScript('lab-query-data.js', function () {
-      lqLoadScript('lab-universe-data.js', function () { lqAskVault().then(finish); });
+      lqLoadScript('lab-universe-data.js', function () {
+        lqLoadScript('lab-mainboard-rate.js', function () { lqAskVault().then(finish); });
+      });
     });
   });
 }
@@ -918,6 +939,7 @@ function init() {
   });
   $('lq-run').disabled = false;
   runSelection();
+  renderMbRate();
 }
 window.LQ_TODAY_HOOK = function () {
   if (!Q) return;
@@ -934,6 +956,43 @@ window.LQ_UNIVERSE_HOOK = function () {
   if (!Q) return;
   SELCACHE = null; runSelection();
 };
+function renderMbRate() {
+  var R = window.LAB_MAINBOARD_RATE;
+  if (!R || !R['训练段']) return;
+  var s = R['训练段'], f = R['新考核段'] || {};
+  $('lq-mb-rate-sha').textContent = String(R.freeze_sha || '').slice(0, 12);
+  $('lq-mb-all').textContent = pct(s['全体成功率']);
+  $('lq-mb-top3').textContent = pct(s['前3成功率']);
+  $('lq-mb-top5').textContent = pct(s['前5成功率']);
+  $('lq-mb-top10').textContent = pct(s['前10成功率']);
+  $('lq-mb-top20').textContent = pct(s['前20成功率']);
+  $('lq-mb-lift').textContent = pct(s['前20增量']);
+  $('lq-mb-lift').className = cls(s['前20增量']);
+  $('lq-mb-fresh').textContent = pct(f['成功率']);
+  $('lq-mb-fresh').className = clsRate(f['成功率']);
+  $('lq-mb-count').textContent = (f['已揭晓'] === undefined ? '—' : f['已揭晓']) + ' / ' + (f['推荐笔数'] || 0);
+  var dec = s['十分档'] || [];
+  $('lq-mb-decile-head').innerHTML = '<tr><th>档位</th>' +
+    dec.map(function (_, k) { return '<th>' + (k + 1) + '</th>'; }).join('') + '</tr>';
+  $('lq-mb-decile-body').innerHTML = '<tr><td>成功率</td>' +
+    dec.map(function (v) { return '<td>' + pct(v) + '</td>'; }).join('') + '</tr>';
+  $('lq-mb-decile-tbl').setAttribute('data-rows', String(dec.length));
+  var L = R['台账'] || [], rows = [];
+  L.forEach(function (x) {
+    rows.push('<tr data-code="' + esc(x.code) + '"><td>' + esc(x.date) + '</td><td>' + esc(x.code) +
+      '</td><td>' + esc(x.name) + '</td><td>' +
+      (x.score === null || x.score === undefined ? '—' : Number(x.score).toFixed(4)) +
+      '</td><td>' + (x.hit === null || x.hit === undefined ? '—' : (x.hit ? '对' : '错')) + '</td></tr>');
+  });
+  $('lq-mb-ledger-head').innerHTML = '<tr><th>日期</th><th>代码</th><th>名称</th><th>选股分</th><th>判赢</th></tr>';
+  $('lq-mb-ledger-body').innerHTML = rows.join('');
+  $('lq-mb-ledger-tbl').setAttribute('data-rows', String(L.length));
+  $('lq-mb-rate-card').setAttribute('data-sha', String(R.freeze_sha || ''));
+  $('lq-mb-rate-card').setAttribute('data-rate', String(s['全体成功率']));
+  $('lq-mb-rate-card').setAttribute('data-fresh',
+    String(f['成功率'] === null || f['成功率'] === undefined ? '' : f['成功率']));
+}
+window.LQ_MB_RATE_HOOK = renderMbRate;
 init();
 window.addEventListener('load', init);
 var INIT_TIMER = setInterval(function () { init(); if (BOUND) clearInterval(INIT_TIMER); }, 300);
